@@ -94,11 +94,11 @@ function defaultCategories() {
     ['c_trans', 'Transport', '🚗', 'out'], ['c_eat', 'Uit eten', '🍽️', 'out'], ['c_fun', 'Vrije tijd', '🎉', 'out'],
     ['c_health', 'Gezondheid', '💊', 'out'], ['c_subs', 'Abonnementen', '📱', 'out'], ['c_cloth', 'Kleding', '👕', 'out'],
     ['c_trip', 'Reizen', '✈️', 'out'], ['c_save', 'Sparen', '🐷', 'out'], ['c_other', 'Overig', '📦', 'out'],
-    ['c_salary', 'Storting / loon', '💼', 'in'], ['c_inother', 'Overig inkomen', '💰', 'in']
+    ['c_salary', 'Loon', '💼', 'in'], ['c_inother', 'Overig inkomen', '💰', 'in']
   ].map(([id, name, icon, type]) => ({ id, name, icon, type, archived: false }));
 }
 function defaultData() {
-  return { v: 2, settings: { names: ['Ik', 'Partner'], incomes: [0, 0], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
+  return { v: 2, settings: { names: ['Ik', 'Partner'], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
 }
 function normalize(d) {
   const base = defaultData();
@@ -110,7 +110,6 @@ function normalize(d) {
     v: 2,
     settings: {
       names: Array.isArray(s.names) && s.names.length === 2 ? s.names : base.settings.names,
-      incomes: Array.isArray(s.incomes) && s.incomes.length === 2 ? s.incomes.map(x => Math.max(0, +x || 0)) : [0, 0],
       categories: cats,
       budgets: s.budgets && typeof s.budgets === 'object' ? s.budgets : {},
       updatedAt: s.updatedAt || 0
@@ -184,7 +183,7 @@ function generateRecurring(data, today, now) {
       if (have.has(id)) return;
       const amount = r.goal ? goalAmount(r, k) : r.amount;
       if (!(amount > 0)) return;
-      data.tx.push({ id, type: r.type, amount, cat: r.cat, date, note: r.note, rid: r.id, updatedAt: now, deleted: false });
+      data.tx.push(Object.assign({ id, type: r.type, amount, cat: r.cat, date, note: r.note, rid: r.id, updatedAt: now, deleted: false }, r.type === 'in' && (r.who === 0 || r.who === 1) ? { who: r.who } : {}));
       have.add(id); n++;
     });
   }
@@ -211,20 +210,47 @@ function splitByIncome(total, incomes) {
   const p0 = round2(total * r0);
   return { r: [r0, 1 - r0], p: [p0, round2(total - p0)], fallback: t <= 0 };
 }
-function plan(data, key) {
-  const fixed = [], goals = [], extra = [];
+/* Inkomen per persoon in een maand: vaste inkomsten (maandbedrag) + losse inkomsten van die maand */
+function incomeOf(data, key) {
+  const inc = [0, 0];
   for (const r of data.rec) {
+    if (r.type !== 'in' || r.goal || (r.who !== 0 && r.who !== 1)) continue;
+    inc[r.who] += plannedAmount(r, key);
+  }
+  for (const t of data.tx) {
+    if (t.deleted || t.type !== 'in' || t.rid || (t.who !== 0 && t.who !== 1) || !t.date.startsWith(key)) continue;
+    inc[t.who] += t.amount;
+  }
+  return inc.map(round2);
+}
+/* Inkomens voor de verdeling; staat er die maand niets, dan de laatste maand (tot 24 terug) met inkomen */
+function incomeBasis(data, key) {
+  let k = key;
+  for (let i = 0; i < 25; i++) {
+    const inc = incomeOf(data, k);
+    if (inc[0] + inc[1] > 0) return { inc, key: k };
+    const [y, m] = k.split('-').map(Number);
+    const d = new Date(y, m - 2, 1);
+    k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  }
+  return { inc: [0, 0], key: null };
+}
+function plan(data, key) {
+  const fixed = [], goals = [];
+  for (const r of data.rec) {
+    if (r.type === 'in') continue;
     const amt = plannedAmount(r, key);
     if (!(amt > 0)) continue;
-    if (r.type === 'in') extra.push({ r, amt }); else if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
+    if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
   }
   const budgetItems = data.settings.categories
     .filter(c => c.type === 'out' && !c.archived && data.settings.budgets[c.id] > 0)
     .map(c => ({ c, amt: +data.settings.budgets[c.id] }));
   const sumOf = a => round2(a.reduce((x, i) => x + i.amt, 0));
-  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), extraSum = sumOf(extra), budgetSum = sumOf(budgetItems);
-  const total = Math.max(0, round2(fixedSum + goalSum + budgetSum - extraSum));
-  return { fixed, goals, extra, budgetItems, fixedSum, goalSum, extraSum, budgetSum, total, split: splitByIncome(total, data.settings.incomes) };
+  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), budgetSum = sumOf(budgetItems);
+  const total = round2(fixedSum + goalSum + budgetSum);
+  const basis = incomeBasis(data, key);
+  return { fixed, goals, budgetItems, fixedSum, goalSum, budgetSum, total, basis, split: splitByIncome(total, basis.inc) };
 }
 
 function mergeList(a, b) {
@@ -309,7 +335,7 @@ function monthNav() {
 }
 function txRow(t) {
   const c = catById(t.cat);
-  return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(t.note || c.name)}</div><div class="s">${esc(c.name)}${t.rid ? ' · vast' : ''}</div></div><div class="amt ${t.type}">${t.type === 'in' ? '+' : '−'}${eur(t.amount)}</div></div>`;
+  return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(t.note || c.name)}</div><div class="s">${esc(c.name)}${t.type === 'in' && (t.who === 0 || t.who === 1) ? ' · ' + esc(N(t.who)) : ''}${t.rid ? ' · vast' : ''}</div></div><div class="amt ${t.type}">${t.type === 'in' ? '+' : '−'}${eur(t.amount)}</div></div>`;
 }
 const pcts = sp => { const a = Math.round(sp.r[0] * 100); return [a, 100 - a]; };
 function pairHtml(sp) {
@@ -377,15 +403,17 @@ const views = {
     }).join('');
     const goalRows = p.goals.map(({ r, amt }) => `<div class="row" data-a="editgoal" data-v="${esc(r.id)}"><div class="ico">🐷</div><div class="grow"><div class="t">${esc(r.note || 'Spaardoel')}</div><div class="s">Spaardoel</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
     const budgetRows = p.budgetItems.map(({ c, amt }) => `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Maandbudget</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
-    const extraRows = p.extra.map(({ r, amt }) => { const c = catById(r.cat); return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">Vaste inkomst op de rekening</div></div><div class="amt in">−${eur(amt)}</div></div>`; }).join('');
+    const bs = p.basis;
     const pc = pcts(sp);
+    const incomeCard = sp.fallback
+      ? `<div class="card"><h3>Verdeling</h3><div class="s">Er is nog geen loon geregistreerd, dus het bedrag wordt 50/50 verdeeld. Voeg het loon van jullie beiden toe als <b>Inkomst</b> en kies bij welke persoon het hoort.</div></div>`
+      : `<div class="card"><h3>Verdeling naar inkomen${bs.key && bs.key !== ui.month ? ` · loon van ${esc(monthLabel(bs.key))}` : ''}</h3>${[0, 1].map(i => `<div class="row"><div class="grow"><div class="t">${esc(N(i))}</div><div class="s">Inkomen ${eur(bs.inc[i])}</div></div><div class="amt">${pc[i]}%</div></div>`).join('')}</div>`;
     return `${monthNav()}
       <div class="card hero"><small>Totaal te storten in ${esc(monthLabel(ui.month))}</small><div class="big">${eur(p.total)}</div>${pairHtml(sp)}</div>
-      ${sp.fallback ? `<div class="card"><div class="s">Vul de netto maandinkomens in bij <b>Instellingen</b> om het bedrag te verdelen naar inkomen. Nu wordt het 50/50 verdeeld.</div></div>` : `<div class="msg" style="margin:0 4px 12px">Verdeeld naar inkomen: ${esc(N(0))} ${pc[0]}% · ${esc(N(1))} ${pc[1]}%.</div>`}
+      ${incomeCard}
       <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${fixedRows || '<div class="empty">Nog geen vaste kosten. Voeg ze toe bij Budget.</div>'}</div>
       <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goalRows || '<div class="empty">Nog geen spaardoelen. Voeg ze toe bij Budget.</div>'}</div>
       <div class="card"><h3>Budget voor overige uitgaven · ${eur(p.budgetSum)}</h3>${budgetRows || '<div class="empty">Geen maandbudgetten ingesteld</div>'}</div>
-      ${p.extra.length ? `<div class="card"><h3>Vaste inkomsten op de rekening · −${eur(p.extraSum)}</h3>${extraRows}</div>` : ''}
       <div class="msg">Jaarlijkse kosten worden over 12 maanden verspreid en wekelijkse kosten omgerekend naar een maandbedrag, zodat het bedrag elke maand gelijk blijft.</div>`;
   },
   budget() {
@@ -402,7 +430,7 @@ const views = {
     const goals = data.rec.filter(r => !r.deleted && r.goal);
     const recHtml = rec.map(r => {
       const c = catById(r.cat);
-      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]} · vanaf ${esc(dateLabel(r.start))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]}${r.type === 'in' && (r.who === 0 || r.who === 1) ? ' · ' + esc(N(r.who)) : ''} · vanaf ${esc(dateLabel(r.start))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
     }).join('');
     return `${monthNav()}
       <div class="card"><h3>Spaardoelen</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
@@ -411,16 +439,13 @@ const views = {
   },
   settings() {
     const cats = data.settings.categories.filter(c => !c.archived);
-    const inc = data.settings.incomes;
     const installBtn = deferredPrompt ? '<button class="btn sec" data-a="install">📲 App installeren</button>' : '<div class="msg">Installeren: open het menu van Chrome (⋮) en kies "App installeren" of "Toevoegen aan startscherm".</div>';
     return `
       <div class="card"><h3>Jullie</h3>
         <label>Naam 1</label><input id="s-n0" value="${esc(N(0))}">
-        <label>Netto maandinkomen van ${esc(N(0))} (€)</label><input id="s-i0" inputmode="decimal" placeholder="0,00" value="${inc[0] ? String(inc[0]).replace('.', ',') : ''}">
         <label>Naam 2</label><input id="s-n1" value="${esc(N(1))}">
-        <label>Netto maandinkomen van ${esc(N(1))} (€)</label><input id="s-i1" inputmode="decimal" placeholder="0,00" value="${inc[1] ? String(inc[1]).replace('.', ',') : ''}">
         <button class="btn sm" data-a="savenames">Opslaan</button>
-        <div class="msg">Het inkomen bepaalt hoe het te storten bedrag over jullie twee verdeeld wordt.</div></div>
+        <div class="msg">De verdeling van het te storten bedrag volgt het loon dat je registreert als <b>Inkomst</b>, met de persoon erbij.</div></div>
       <div class="card"><h3>Google Drive</h3>
         <label>Client ID (uit Google Cloud)</label><input id="s-cid" value="${esc(cfg.clientId)}" autocapitalize="off" autocomplete="off" spellcheck="false">
         <label>Link naar de gedeelde Drive-map</label><input id="s-folder" value="${esc(cfg.folderId ? 'https://drive.google.com/drive/folders/' + cfg.folderId : '')}" autocapitalize="off" autocomplete="off" spellcheck="false">
@@ -452,10 +477,11 @@ function openForm(kind, obj) {
   const today = ymd(new Date());
   const o = Object.assign({ type: 'out', amount: '', cat: '', date: today, start: today, note: '', freq: 'monthly', end: '' }, obj || {});
   const isNew = !(obj && obj.id);
-  form = { kind, id: o.id || null, type: o.type, freq: o.freq, rid: o.rid, cat: o.cat };
+  form = { kind, id: o.id || null, type: o.type, freq: o.freq, rid: o.rid, cat: o.cat, who: (o.who === 0 || o.who === 1) ? o.who : null };
   const title = (isNew ? 'Nieuw' : 'Aanpassen') + (kind === 'rec' ? ' · vaste post' : '');
   modal(`<h2>${title}</h2>
     ${seg('type', [['out', 'Uitgave'], ['in', 'Inkomst']])}
+    <div id="f-whowrap"><label>Van wie is dit inkomen?</label>${seg('who', [[0, N(0)], [1, N(1)]])}</div>
     <label>Bedrag (€)</label><input id="f-amount" inputmode="decimal" placeholder="0,00" value="${numStr(o.amount)}">
     <label>Categorie</label><select id="f-cat"></select>
     <label>${kind === 'rec' ? 'Startdatum' : 'Datum'}</label><input id="f-date" type="date" value="${esc(kind === 'rec' ? o.start : o.date)}">
@@ -468,6 +494,7 @@ function openForm(kind, obj) {
 }
 function applyType() {
   const sel = document.getElementById('f-cat'); if (!sel) return;
+  const ww = document.getElementById('f-whowrap'); if (ww) ww.style.display = form.type === 'in' ? '' : 'none';
   const cur = sel.value || form.cat;
   const opts = data.settings.categories.filter(c => c.type === form.type && (!c.archived || c.id === cur));
   sel.innerHTML = opts.map(c => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('');
@@ -478,7 +505,10 @@ function saveForm() {
   if (!(amount > 0)) return toast('Vul een bedrag in');
   const date = val('f-date'); if (!date) return toast('Kies een datum');
   const now = Date.now();
+  const who = form.who == null ? null : +form.who;
+  if (form.type === 'in' && who === null) return toast('Kies van wie het inkomen is');
   const base = { id: form.id || uid(), type: form.type, amount, cat: val('f-cat'), note: val('f-note').trim(), updatedAt: now, deleted: false };
+  if (form.type === 'in') base.who = who;
   if (form.kind === 'rec') {
     upsert(data.rec, Object.assign(base, { freq: form.freq, start: date, end: val('f-end') || null }));
     generateRecurring(data, parseYmd(ymd(new Date())), now);
@@ -540,10 +570,8 @@ function openCat(id) {
 function welcome() {
   modal(`<h2>Welkom 👋</h2><div class="msg">Jullie gezamenlijke rekening, samen bijgehouden en gedeeld via Google Drive.</div>
     <label>Jouw naam</label><input id="w-n0" placeholder="bv. Jan">
-    <label>Jouw netto maandinkomen (€)</label><input id="w-i0" inputmode="decimal" placeholder="0,00">
     <label>Naam van je partner</label><input id="w-n1" placeholder="bv. Lisa">
-    <label>Netto maandinkomen van je partner (€)</label><input id="w-i1" inputmode="decimal" placeholder="0,00">
-    <div class="msg">De inkomens bepalen hoe het maandelijkse stortingsbedrag verdeeld wordt. Je kunt ze later aanpassen.</div>
+    <div class="msg">Het loon van jullie beiden voeg je daarna toe als Inkomst, met de persoon erbij. Dat bepaalt hoe het maandelijkse stortingsbedrag verdeeld wordt.</div>
     <button class="btn" data-a="wstart">Nieuw beginnen</button>
     <button class="btn sec" data-a="wjoin">Mijn partner heeft al een app, aansluiten</button>`);
 }
@@ -606,7 +634,6 @@ const actions = {
     const a = val('s-n0').trim(), b = val('s-n1').trim();
     if (!a || !b) return toast('Vul beide namen in');
     data.settings.names = [a, b];
-    data.settings.incomes = [parseAmount(val('s-i0')), parseAmount(val('s-i1'))];
     touchSettings(); toast('Opgeslagen');
   },
   savedrive() {
@@ -624,7 +651,6 @@ const actions = {
     const a = val('w-n0').trim(), b = val('w-n1').trim();
     if (!a || !b) return toast('Vul beide namen in');
     data.settings.names = [a, b];
-    data.settings.incomes = [parseAmount(val('w-i0')), parseAmount(val('w-i1'))];
     data.settings.updatedAt = Date.now();
     cfg.welcomed = true; saveCfg(); closeModal(); touch();
   },
