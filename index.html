@@ -22,6 +22,12 @@ header h1{font-size:20px;margin:0}
 .hero{background:var(--pri);color:var(--priT)}
 .hero .big{font-size:34px;font-weight:700;margin:2px 0 10px}
 .hero .two{display:flex;gap:18px}.hero small{color:inherit;opacity:.85;display:block}
+.pair{display:flex;gap:10px;margin-top:12px}
+.pair>div{flex:1;background:var(--chip);border-radius:12px;padding:10px 12px;min-width:0}
+.pair b{display:block;font-size:22px}
+.pair small{display:block;color:var(--mut)}
+.hero .pair>div{background:rgba(255,255,255,.16)}
+.hero .pair small{color:inherit;opacity:.85}
 .monthnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
 .monthnav button{border:0;background:var(--chip);color:var(--tx);width:40px;height:40px;border-radius:12px;font-size:20px}
 .monthnav b{text-transform:capitalize}
@@ -32,7 +38,7 @@ header h1{font-size:20px;margin:0}
 .s{font-size:13px;color:var(--mut)}
 .amt{font-weight:700;white-space:nowrap}.amt.in{color:var(--in)}.amt.out{color:var(--out)}
 .dh{font-size:13px;color:var(--mut);margin:14px 4px 6px;text-transform:capitalize}
-.crow{margin:0 0 12px}.ctop{display:flex;justify-content:space-between;margin-bottom:4px}
+.crow{margin:0 0 14px}.ctop{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
 .bar{height:8px;background:var(--chip);border-radius:6px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--pri);border-radius:6px}.bar i.over{background:var(--out)}
 small{color:var(--mut)}
@@ -53,9 +59,9 @@ input,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--l
 .sheet{background:var(--card);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .sheet h2{margin:0 0 4px;font-size:19px}
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30}
-.empty{text-align:center;color:var(--mut);padding:26px 8px}
+.empty{text-align:center;color:var(--mut);padding:18px 8px}
 .filters{display:flex;gap:6px;margin:0 0 8px}.filters button{border:0;background:var(--chip);color:var(--tx);padding:7px 14px;border-radius:999px;font-size:14px}.filters button.on{background:var(--pri);color:var(--priT)}
-.msg{font-size:13px;color:var(--mut);margin-top:6px}.err{color:var(--out)}
+.msg{font-size:13px;color:var(--mut);margin-top:8px}.err{color:var(--out)}
 </style>
 </head>
 <body>
@@ -80,28 +86,32 @@ const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const round2 = n => Math.round(n * 100) / 100;
 const parseAmount = s => { const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? round2(n) : 0; };
+const SAVE_CAT = { id: 'c_save', name: 'Sparen', icon: '🐷', type: 'out', archived: false };
 
 function defaultCategories() {
   return [
     ['c_groc', 'Boodschappen', '🛒', 'out'], ['c_home', 'Huur / hypotheek', '🏠', 'out'], ['c_util', 'Energie & water', '💡', 'out'],
     ['c_trans', 'Transport', '🚗', 'out'], ['c_eat', 'Uit eten', '🍽️', 'out'], ['c_fun', 'Vrije tijd', '🎉', 'out'],
     ['c_health', 'Gezondheid', '💊', 'out'], ['c_subs', 'Abonnementen', '📱', 'out'], ['c_cloth', 'Kleding', '👕', 'out'],
-    ['c_trip', 'Reizen', '✈️', 'out'], ['c_other', 'Overig', '📦', 'out'],
-    ['c_salary', 'Loon', '💼', 'in'], ['c_inother', 'Overig inkomen', '💰', 'in']
+    ['c_trip', 'Reizen', '✈️', 'out'], ['c_save', 'Sparen', '🐷', 'out'], ['c_other', 'Overig', '📦', 'out'],
+    ['c_salary', 'Storting / loon', '💼', 'in'], ['c_inother', 'Overig inkomen', '💰', 'in']
   ].map(([id, name, icon, type]) => ({ id, name, icon, type, archived: false }));
 }
 function defaultData() {
-  return { v: 1, settings: { names: ['Ik', 'Partner'], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
+  return { v: 2, settings: { names: ['Ik', 'Partner'], incomes: [0, 0], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
 }
 function normalize(d) {
   const base = defaultData();
   if (!d || typeof d !== 'object') return base;
   const s = d.settings || {};
+  let cats = Array.isArray(s.categories) && s.categories.length ? s.categories : base.settings.categories;
+  if (!cats.some(c => c.id === SAVE_CAT.id)) cats = cats.concat([Object.assign({}, SAVE_CAT)]);
   return {
-    v: 1,
+    v: 2,
     settings: {
       names: Array.isArray(s.names) && s.names.length === 2 ? s.names : base.settings.names,
-      categories: Array.isArray(s.categories) && s.categories.length ? s.categories : base.settings.categories,
+      incomes: Array.isArray(s.incomes) && s.incomes.length === 2 ? s.incomes.map(x => Math.max(0, +x || 0)) : [0, 0],
+      categories: cats,
       budgets: s.budgets && typeof s.budgets === 'object' ? s.budgets : {},
       updatedAt: s.updatedAt || 0
     },
@@ -110,29 +120,31 @@ function normalize(d) {
   };
 }
 
-/* Aandeel van elke persoon in een uitgave */
-function shares(t) {
-  if (t.type !== 'out') return [0, 0];
-  if (t.split === 'shared') return [t.amount / 2, t.amount / 2];
-  return t.split === '0' ? [t.amount, 0] : [0, t.amount];
+/* ----- Spaardoelen (een vaste maandelijkse kost met optioneel doelbedrag) ----- */
+const monthIndex = (startStr, key) => { const [sy, sm] = startStr.split('-').map(Number), [ky, km] = key.split('-').map(Number); return (ky - sy) * 12 + (km - sm); };
+/* aantal maandelijkse bijdragen tot het doel bereikt is; null = geen doel (onbeperkt) */
+function goalCount(r) {
+  if (!r.goal || !(r.target > 0)) return null;
+  const rest = round2(r.target - (r.saved0 || 0));
+  return rest > 0 && r.amount > 0 ? Math.ceil(round2(rest / r.amount)) : 0;
 }
-/* net[i] > 0  =>  persoon i heeft meer betaald dan zijn/haar aandeel (krijgt geld terug) */
-function balances(txs) {
-  const net = [0, 0];
-  for (const t of txs) {
-    if (t.deleted) continue;
-    if (t.type === 'out') { net[t.payer] += t.amount; const s = shares(t); net[0] -= s[0]; net[1] -= s[1]; }
-    else if (t.type === 'settle') { net[t.payer] += t.amount; net[1 - t.payer] -= t.amount; }
-  }
-  return net.map(round2);
+/* bijdrage nummer k (0-gebaseerd); de laatste is het resterende bedrag */
+function goalAmount(r, k) {
+  const n = goalCount(r);
+  if (n === null) return r.amount;
+  if (k < 0 || k >= n) return 0;
+  if (k === n - 1) return round2(r.target - (r.saved0 || 0) - (n - 1) * r.amount);
+  return r.amount;
 }
-function owedFrom(net) {
-  if (net[0] > 0.005) return { debtor: 1, creditor: 0, amount: net[0] };
-  if (net[1] > 0.005) return { debtor: 0, creditor: 1, amount: net[1] };
-  return null;
+function goalEnd(r) {
+  const n = goalCount(r);
+  if (!n) return null;
+  const s = parseYmd(r.start);
+  return ymd(new Date(s.getFullYear(), s.getMonth() + n - 1, 1)).slice(0, 7);
 }
+const goalSaved = (data, r) => round2((r.saved0 || 0) + data.tx.filter(t => !t.deleted && t.rid === r.id).reduce((a, t) => a + t.amount, 0));
 
-/* Datums waarop een vaste kost/inkomst moet voorkomen, tot en met `upto` */
+/* Datums waarop een vaste post moet voorkomen, tot en met `upto` */
 function occurrences(rec, upto) {
   const out = [];
   const start = parseYmd(rec.start);
@@ -165,14 +177,54 @@ function generateRecurring(data, today, now) {
   let n = 0;
   for (const r of data.rec) {
     if (r.deleted) continue;
-    for (const date of occurrences(r, today)) {
+    let dates = occurrences(r, today);
+    if (r.goal) { const c = goalCount(r); if (c !== null) dates = dates.slice(0, c); }
+    dates.forEach((date, k) => {
       const id = `r_${r.id}_${date}`;
-      if (have.has(id)) continue;
-      data.tx.push({ id, type: r.type, amount: r.amount, cat: r.cat, date, payer: r.payer, split: r.split, note: r.note, rid: r.id, updatedAt: now, deleted: false });
+      if (have.has(id)) return;
+      const amount = r.goal ? goalAmount(r, k) : r.amount;
+      if (!(amount > 0)) return;
+      data.tx.push({ id, type: r.type, amount, cat: r.cat, date, note: r.note, rid: r.id, updatedAt: now, deleted: false });
       have.add(id); n++;
-    }
+    });
   }
   return n;
+}
+
+/* ----- Maandplanning: wat moet er op de gezamenlijke rekening staan? ----- */
+function monthBounds(key) { const [y, m] = key.split('-').map(Number); return [new Date(y, m - 1, 1), new Date(y, m, 0)]; }
+/* Maandbedrag van een vaste post: wekelijks omgerekend, jaarlijks over 12 maanden verspreid */
+function plannedAmount(r, key) {
+  if (r.deleted) return 0;
+  const [first, last] = monthBounds(key);
+  if (parseYmd(r.start) > last) return 0;
+  if (r.end && parseYmd(r.end) < first) return 0;
+  if (r.goal) return goalAmount(r, monthIndex(r.start, key));
+  if (r.freq === 'weekly') return round2(r.amount * 52 / 12);
+  if (r.freq === 'yearly') return round2(r.amount / 12);
+  return r.amount;
+}
+/* Verdeel een bedrag naar inkomen; het tweede bedrag is de rest zodat het exact optelt */
+function splitByIncome(total, incomes) {
+  const a = Math.max(0, +incomes[0] || 0), b = Math.max(0, +incomes[1] || 0), t = a + b;
+  const r0 = t > 0 ? a / t : 0.5;
+  const p0 = round2(total * r0);
+  return { r: [r0, 1 - r0], p: [p0, round2(total - p0)], fallback: t <= 0 };
+}
+function plan(data, key) {
+  const fixed = [], goals = [], extra = [];
+  for (const r of data.rec) {
+    const amt = plannedAmount(r, key);
+    if (!(amt > 0)) continue;
+    if (r.type === 'in') extra.push({ r, amt }); else if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
+  }
+  const budgetItems = data.settings.categories
+    .filter(c => c.type === 'out' && !c.archived && data.settings.budgets[c.id] > 0)
+    .map(c => ({ c, amt: +data.settings.budgets[c.id] }));
+  const sumOf = a => round2(a.reduce((x, i) => x + i.amt, 0));
+  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), extraSum = sumOf(extra), budgetSum = sumOf(budgetItems);
+  const total = Math.max(0, round2(fixedSum + goalSum + budgetSum - extraSum));
+  return { fixed, goals, extra, budgetItems, fixedSum, goalSum, extraSum, budgetSum, total, split: splitByIncome(total, data.settings.incomes) };
 }
 
 function mergeList(a, b) {
@@ -185,7 +237,7 @@ function mergeList(a, b) {
 }
 function mergeData(l, r) {
   l = normalize(l); r = normalize(r);
-  return { v: 1, settings: r.settings.updatedAt > l.settings.updatedAt ? r.settings : l.settings, tx: mergeList(l.tx, r.tx), rec: mergeList(l.rec, r.rec) };
+  return { v: 2, settings: r.settings.updatedAt > l.settings.updatedAt ? r.settings : l.settings, tx: mergeList(l.tx, r.tx), rec: mergeList(l.rec, r.rec) };
 }
 function canon(d) {
   const x = normalize(d);
@@ -202,7 +254,7 @@ function parseFolderId(s) {
 /* ===== Opslag ===== */
 const LS_DATA = 'fin.data.v1', LS_CFG = 'fin.cfg.v1';
 const safeParse = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-let cfg = Object.assign({ clientId: '', folderId: '', me: null, welcomed: false, lastSync: 0, token: '', tokenExp: 0, consented: false }, safeParse(LS_CFG) || {});
+let cfg = Object.assign({ clientId: '', folderId: '', welcomed: false, lastSync: 0, token: '', tokenExp: 0, consented: false }, safeParse(LS_CFG) || {});
 cfg.clientId = cfg.clientId || CONFIG.clientId;
 let data = normalize(safeParse(LS_DATA));
 const saveCfg = () => { try { localStorage.setItem(LS_CFG, JSON.stringify(cfg)); } catch (e) {} };
@@ -220,7 +272,7 @@ const shiftMonth = (k, d) => { const [y, m] = k.split('-').map(Number); const dt
 const dateLabel = s => parseYmd(s).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'long' });
 const timeLabel = ts => new Date(ts).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
 const catById = id => data.settings.categories.find(c => c.id === id) || { id, name: 'Overig', icon: '📦', type: 'out' };
-const liveTx = () => data.tx.filter(t => !t.deleted);
+const liveTx = () => data.tx.filter(t => !t.deleted && t.type !== 'settle');
 const monthTx = k => liveTx().filter(t => t.date.startsWith(k));
 const sum = (arr, f) => round2(arr.reduce((a, t) => a + f(t), 0));
 const FREQ = { monthly: 'Maandelijks', weekly: 'Wekelijks', yearly: 'Jaarlijks' };
@@ -248,26 +300,28 @@ function header() {
   return `<header><h1>💶 ${esc(N(0))} & ${esc(N(1))}</h1><button class="chip" data-a="chip">${chips[status.state]}</button></header>`;
 }
 function tabbar() {
-  const t = [['home', '🏠', 'Overzicht'], ['tx', '🧾', 'Transacties'], ['settle', '⚖️', 'Verrekenen'], ['budget', '🎯', 'Budget'], ['settings', '⚙️', 'Instellingen']];
+  const t = [['home', '🏠', 'Overzicht'], ['tx', '🧾', 'Transacties'], ['deposit', '🏦', 'Storting'], ['budget', '🎯', 'Budget'], ['settings', '⚙️', 'Instellingen']];
   return `<nav class="tabbar"><div>${t.map(([k, i, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? 'on' : ''}"><span>${i}</span>${l}</button>`).join('')}</div></nav>`;
 }
-const fab = () => ui.tab === 'settings' ? '' : '<button class="fab" data-a="add" aria-label="Toevoegen">+</button>';
+const fab = () => (ui.tab === 'home' || ui.tab === 'tx') ? '<button class="fab" data-a="add" aria-label="Toevoegen">+</button>' : '';
 function monthNav() {
   return `<div class="monthnav"><button data-a="mprev">‹</button><b>${esc(monthLabel(ui.month))}</b><button data-a="mnext">›</button></div>`;
 }
 function txRow(t) {
-  if (t.type === 'settle') {
-    return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">🤝</div><div class="grow"><div class="t">${esc(t.note || 'Verrekening')}</div><div class="s">${esc(N(t.payer))} → ${esc(N(1 - t.payer))}</div></div><div class="amt">${eur(t.amount)}</div></div>`;
-  }
   const c = catById(t.cat);
-  const sub = t.type === 'in' ? `ontvangen door ${esc(N(t.payer))}` : `${esc(N(t.payer))} betaalde · ${t.split === 'shared' ? 'gedeeld' : 'voor ' + esc(N(+t.split))}`;
-  return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(t.note || c.name)}</div><div class="s">${esc(c.name)} · ${sub}</div></div><div class="amt ${t.type}">${t.type === 'in' ? '+' : '−'}${eur(t.amount)}</div></div>`;
+  return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(t.note || c.name)}</div><div class="s">${esc(c.name)}${t.rid ? ' · vast' : ''}</div></div><div class="amt ${t.type}">${t.type === 'in' ? '+' : '−'}${eur(t.amount)}</div></div>`;
 }
-
-function balanceCard(clickable) {
-  const o = owedFrom(balances(data.tx));
-  const text = o ? `<b>${esc(N(o.debtor))}</b> moet <b>${esc(N(o.creditor))}</b> nog <b>${eur(o.amount)}</b> betalen` : 'Jullie staan quitte 🎉';
-  return `<div class="card" ${clickable ? 'data-a="tab" data-v="settle"' : ''}><h3>Verrekening</h3>${text}</div>`;
+const pcts = sp => { const a = Math.round(sp.r[0] * 100); return [a, 100 - a]; };
+function pairHtml(sp) {
+  const pc = pcts(sp);
+  return `<div class="pair">${[0, 1].map(i => `<div><small>${esc(N(i))} · ${pc[i]}%</small><b>${eur(sp.p[i])}</b></div>`).join('')}</div>`;
+}
+function goalRow(r) {
+  const saved = goalSaved(data, r), tg = r.target > 0 ? r.target : 0;
+  const pct = tg ? Math.min(100, saved / tg * 100) : 0;
+  const endK = goalEnd(r);
+  const sub = `${eur(r.amount)} per maand` + (tg ? (saved >= tg ? ' · doel bereikt 🎉' : endK ? ` · klaar in ${monthLabel(endK)}` : '') : '');
+  return `<div class="crow" data-a="editgoal" data-v="${esc(r.id)}"><div class="ctop"><span>🐷 ${esc(r.note || 'Spaardoel')}</span><span>${eur(saved)}${tg ? ` <small>/ ${eur(tg)}</small>` : ''}</span></div>${tg ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}<div class="s">${esc(sub)}</div></div>`;
 }
 
 function chart6() {
@@ -291,19 +345,19 @@ const views = {
     const rows = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
     const maxSpent = rows.length ? rows[0][1] : 1;
     const cats = rows.map(([id, spent]) => {
-      const c = catById(id), b = data.settings.budgets[id];
-      const pct = b ? Math.min(100, spent / b * 100) : spent / maxSpent * 100;
-      return `<div class="crow"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(spent)}${b ? ` <small>/ ${eur(b)}</small>` : ''}</span></div><div class="bar"><i style="width:${pct}%" class="${b && spent > b ? 'over' : ''}"></i></div></div>`;
+      const c = catById(id);
+      return `<div class="crow"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(spent)}</span></div><div class="bar"><i style="width:${spent / maxSpent * 100}%"></i></div></div>`;
     }).join('');
+    const p = plan(data, ui.month);
     return `${monthNav()}
       <div class="card hero"><small>Saldo van de maand</small><div class="big">${eur(round2(inc - out))}</div>
       <div class="two"><div><small>Inkomsten</small>${eur(inc)}</div><div><small>Uitgaven</small>${eur(out)}</div></div></div>
-      ${balanceCard(true)}
+      <div class="card" data-a="tab" data-v="deposit"><h3>Te storten op de gezamenlijke rekening</h3><div class="big" style="font-size:24px;font-weight:700">${eur(p.total)}</div>${pairHtml(p.split)}</div>
       <div class="card"><h3>Uitgaven per categorie</h3>${cats || '<div class="empty">Nog geen uitgaven deze maand</div>'}</div>
       <div class="card"><h3>Laatste 6 maanden</h3>${chart6()}</div>`;
   },
   tx() {
-    let t = monthTx(ui.month).filter(x => ui.filter === 'all' || (ui.filter === 'out' && x.type === 'out') || (ui.filter === 'in' && x.type === 'in') || (ui.filter === 'settle' && x.type === 'settle'));
+    let t = monthTx(ui.month).filter(x => ui.filter === 'all' || x.type === ui.filter);
     t.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updatedAt || 0) - (a.updatedAt || 0));
     let html = '', last = '';
     for (const x of t) {
@@ -311,26 +365,31 @@ const views = {
       html += txRow(x);
     }
     if (last) html += '</div>';
-    const f = [['all', 'Alles'], ['out', 'Uitgaven'], ['in', 'Inkomsten'], ['settle', 'Verrekeningen']];
+    const f = [['all', 'Alles'], ['out', 'Uitgaven'], ['in', 'Inkomsten']];
     return `${monthNav()}<div class="filters">${f.map(([k, l]) => `<button data-a="filter" data-v="${k}" class="${ui.filter === k ? 'on' : ''}">${l}</button>`).join('')}</div>${html || '<div class="empty">Geen transacties. Tik op + om er een toe te voegen.</div>'}`;
   },
-  settle() {
-    const o = owedFrom(balances(data.tx));
-    const t = monthTx(ui.month);
-    const paid = [0, 1].map(i => sum(t.filter(x => x.type === 'out' && x.payer === i), x => x.amount));
-    const share = [0, 1].map(i => sum(t.filter(x => x.type === 'out'), x => shares(x)[i]));
-    const hist = liveTx().filter(x => x.type === 'settle').sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 30);
-    return `${balanceCard(false)}
-      ${o ? `<button class="btn" data-a="dosettle">Verrekening registreren (${eur(o.amount)})</button>` : ''}
-      <div style="height:14px"></div>${monthNav()}
-      <div class="card"><h3>Deze maand</h3>
-        ${[0, 1].map(i => `<div class="row"><div class="grow"><div class="t">${esc(N(i))}</div><div class="s">betaalde ${eur(paid[i])} · eigen aandeel ${eur(share[i])}</div></div></div>`).join('')}
-      </div>
-      <div class="card"><h3>Eerdere verrekeningen</h3>${hist.length ? hist.map(x => `<div class="s" style="margin-left:4px">${esc(dateLabel(x.date))}</div>` + txRow(x)).join('') : '<div class="empty">Nog geen verrekeningen</div>'}</div>
-      <div class="msg">Gedeelde uitgaven worden 50/50 verdeeld. "Voor wie" bepaalt of een uitgave gedeeld is of van één van jullie alleen.</div>`;
+  deposit() {
+    const p = plan(data, ui.month), sp = p.split;
+    const fixedRows = p.fixed.map(({ r, amt }) => {
+      const c = catById(r.cat);
+      const how = r.freq === 'weekly' ? `${eur(r.amount)} wekelijks, omgerekend` : r.freq === 'yearly' ? `${eur(r.amount)} per jaar, gedeeld door 12` : 'Maandelijks';
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
+    }).join('');
+    const goalRows = p.goals.map(({ r, amt }) => `<div class="row" data-a="editgoal" data-v="${esc(r.id)}"><div class="ico">🐷</div><div class="grow"><div class="t">${esc(r.note || 'Spaardoel')}</div><div class="s">Spaardoel</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
+    const budgetRows = p.budgetItems.map(({ c, amt }) => `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Maandbudget</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
+    const extraRows = p.extra.map(({ r, amt }) => { const c = catById(r.cat); return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">Vaste inkomst op de rekening</div></div><div class="amt in">−${eur(amt)}</div></div>`; }).join('');
+    const pc = pcts(sp);
+    return `${monthNav()}
+      <div class="card hero"><small>Totaal te storten in ${esc(monthLabel(ui.month))}</small><div class="big">${eur(p.total)}</div>${pairHtml(sp)}</div>
+      ${sp.fallback ? `<div class="card"><div class="s">Vul de netto maandinkomens in bij <b>Instellingen</b> om het bedrag te verdelen naar inkomen. Nu wordt het 50/50 verdeeld.</div></div>` : `<div class="msg" style="margin:0 4px 12px">Verdeeld naar inkomen: ${esc(N(0))} ${pc[0]}% · ${esc(N(1))} ${pc[1]}%.</div>`}
+      <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${fixedRows || '<div class="empty">Nog geen vaste kosten. Voeg ze toe bij Budget.</div>'}</div>
+      <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goalRows || '<div class="empty">Nog geen spaardoelen. Voeg ze toe bij Budget.</div>'}</div>
+      <div class="card"><h3>Budget voor overige uitgaven · ${eur(p.budgetSum)}</h3>${budgetRows || '<div class="empty">Geen maandbudgetten ingesteld</div>'}</div>
+      ${p.extra.length ? `<div class="card"><h3>Vaste inkomsten op de rekening · −${eur(p.extraSum)}</h3>${extraRows}</div>` : ''}
+      <div class="msg">Jaarlijkse kosten worden over 12 maanden verspreid en wekelijkse kosten omgerekend naar een maandbedrag, zodat het bedrag elke maand gelijk blijft.</div>`;
   },
   budget() {
-    const t = monthTx(ui.month).filter(x => x.type === 'out');
+    const t = monthTx(ui.month).filter(x => x.type === 'out' && !x.rid);
     const spent = id => sum(t.filter(x => x.cat === id), x => x.amount);
     const cats = data.settings.categories.filter(c => c.type === 'out' && !c.archived);
     const rows = cats.map(c => {
@@ -338,26 +397,30 @@ const views = {
       const pct = b ? Math.min(100, s / b * 100) : 0;
       return `<div class="crow" data-a="budget" data-v="${esc(c.id)}"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(s)} <small>/ ${b ? eur(b) : 'geen budget'}</small></span></div><div class="bar"><i style="width:${pct}%" class="${b && s > b ? 'over' : ''}"></i></div></div>`;
     }).join('');
-    const totalB = round2(Object.values(data.settings.budgets).reduce((a, b) => a + (+b || 0), 0));
-    const rec = data.rec.filter(r => !r.deleted);
+    const totalB = round2(cats.reduce((a, c) => a + (+data.settings.budgets[c.id] || 0), 0));
+    const rec = data.rec.filter(r => !r.deleted && !r.goal);
+    const goals = data.rec.filter(r => !r.deleted && r.goal);
     const recHtml = rec.map(r => {
       const c = catById(r.cat);
-      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]} · vanaf ${esc(dateLabel(r.start))} · ${esc(N(r.payer))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]} · vanaf ${esc(dateLabel(r.start))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
     }).join('');
     return `${monthNav()}
-      <div class="card"><h3>Budgetten (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}</div>
-      <div class="card"><h3>Vaste kosten &amp; inkomsten</h3>${recHtml || '<div class="empty">Nog niets ingesteld</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost of inkomst</button><div class="msg">Worden automatisch als transactie toegevoegd zodra de datum bereikt is.</div></div>`;
+      <div class="card"><h3>Spaardoelen</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
+      <div class="card"><h3>Vaste kosten &amp; inkomsten</h3>${recHtml || '<div class="empty">Nog niets ingesteld</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost of inkomst</button><div class="msg">Worden automatisch als transactie toegevoegd zodra de datum bereikt is.</div></div>
+      <div class="card"><h3>Budget voor overige uitgaven (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}<div class="msg">Dit geldt enkel voor uitgaven die geen vaste kost of spaardoel zijn. Het totaal telt mee in het te storten bedrag.</div></div>`;
   },
   settings() {
     const cats = data.settings.categories.filter(c => !c.archived);
+    const inc = data.settings.incomes;
     const installBtn = deferredPrompt ? '<button class="btn sec" data-a="install">📲 App installeren</button>' : '<div class="msg">Installeren: open het menu van Chrome (⋮) en kies "App installeren" of "Toevoegen aan startscherm".</div>';
     return `
-      <div class="card"><h3>Namen</h3>
+      <div class="card"><h3>Jullie</h3>
         <label>Naam 1</label><input id="s-n0" value="${esc(N(0))}">
+        <label>Netto maandinkomen van ${esc(N(0))} (€)</label><input id="s-i0" inputmode="decimal" placeholder="0,00" value="${inc[0] ? String(inc[0]).replace('.', ',') : ''}">
         <label>Naam 2</label><input id="s-n1" value="${esc(N(1))}">
-        <label>Wie ben jij op deze gsm?</label>
-        <div class="seg">${[0, 1].map(i => `<button data-a="me" data-v="${i}" class="${cfg.me === i ? 'on' : ''}">${esc(N(i))}</button>`).join('')}</div>
-        <button class="btn sm" data-a="savenames">Opslaan</button></div>
+        <label>Netto maandinkomen van ${esc(N(1))} (€)</label><input id="s-i1" inputmode="decimal" placeholder="0,00" value="${inc[1] ? String(inc[1]).replace('.', ',') : ''}">
+        <button class="btn sm" data-a="savenames">Opslaan</button>
+        <div class="msg">Het inkomen bepaalt hoe het te storten bedrag over jullie twee verdeeld wordt.</div></div>
       <div class="card"><h3>Google Drive</h3>
         <label>Client ID (uit Google Cloud)</label><input id="s-cid" value="${esc(cfg.clientId)}" autocapitalize="off" autocomplete="off" spellcheck="false">
         <label>Link naar de gedeelde Drive-map</label><input id="s-folder" value="${esc(cfg.folderId ? 'https://drive.google.com/drive/folders/' + cfg.folderId : '')}" autocapitalize="off" autocomplete="off" spellcheck="false">
@@ -384,32 +447,27 @@ function render() {
 function seg(k, opts) {
   return `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-a="seg" data-k="${k}" data-v="${esc(v)}" class="${String(form[k]) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
 }
+const numStr = n => n ? String(n).replace('.', ',') : '';
 function openForm(kind, obj) {
   const today = ymd(new Date());
-  const o = Object.assign({ type: 'out', amount: '', cat: '', date: today, start: today, payer: cfg.me == null ? 0 : cfg.me, split: 'shared', note: '', freq: 'monthly', end: '' }, obj || {});
+  const o = Object.assign({ type: 'out', amount: '', cat: '', date: today, start: today, note: '', freq: 'monthly', end: '' }, obj || {});
   const isNew = !(obj && obj.id);
-  form = { kind, id: o.id || null, type: o.type, payer: o.payer, split: o.split, freq: o.freq, rid: o.rid, cat: o.cat };
-  const title = (isNew ? 'Nieuw' : 'Aanpassen') + (kind === 'rec' ? ' · vast' : o.type === 'settle' ? ' · verrekening' : '');
+  form = { kind, id: o.id || null, type: o.type, freq: o.freq, rid: o.rid, cat: o.cat };
+  const title = (isNew ? 'Nieuw' : 'Aanpassen') + (kind === 'rec' ? ' · vaste post' : '');
   modal(`<h2>${title}</h2>
-    <div id="f-typewrap">${o.type === 'settle' ? '' : seg('type', [['out', 'Uitgave'], ['in', 'Inkomst']])}</div>
-    <label>Bedrag (€)</label><input id="f-amount" inputmode="decimal" placeholder="0,00" value="${o.amount ? String(o.amount).replace('.', ',') : ''}">
-    <div id="f-catwrap"><label>Categorie</label><select id="f-cat"></select></div>
+    ${seg('type', [['out', 'Uitgave'], ['in', 'Inkomst']])}
+    <label>Bedrag (€)</label><input id="f-amount" inputmode="decimal" placeholder="0,00" value="${numStr(o.amount)}">
+    <label>Categorie</label><select id="f-cat"></select>
     <label>${kind === 'rec' ? 'Startdatum' : 'Datum'}</label><input id="f-date" type="date" value="${esc(kind === 'rec' ? o.start : o.date)}">
     ${kind === 'rec' ? `<label>Herhaling</label>${seg('freq', [['weekly', 'Wekelijks'], ['monthly', 'Maandelijks'], ['yearly', 'Jaarlijks']])}<label>Einddatum (optioneel)</label><input id="f-end" type="date" value="${esc(o.end || '')}">` : ''}
-    <label id="f-payerlbl">Wie betaalde?</label>${seg('payer', [[0, N(0)], [1, N(1)]])}
-    <div id="f-splitwrap"><label>Voor wie?</label>${seg('split', [['shared', 'Gedeeld'], ['0', N(0)], ['1', N(1)]])}</div>
     <label>Omschrijving (optioneel)</label><input id="f-note" value="${esc(o.note || '')}" maxlength="80">
     <button class="btn" data-a="saveform">Opslaan</button>
     ${isNew ? '' : '<button class="btn danger" data-a="delform">Verwijderen</button>'}
     <button class="btn sec" data-a="close">Annuleren</button>`);
-  applyType(true);
+  applyType();
 }
 function applyType() {
   const sel = document.getElementById('f-cat'); if (!sel) return;
-  const settle = form.type === 'settle';
-  document.getElementById('f-catwrap').style.display = settle ? 'none' : '';
-  document.getElementById('f-splitwrap').style.display = form.type === 'out' ? '' : 'none';
-  document.getElementById('f-payerlbl').textContent = form.type === 'in' ? 'Wie ontving het?' : settle ? 'Wie betaalt aan de ander?' : 'Wie betaalde?';
   const cur = sel.value || form.cat;
   const opts = data.settings.categories.filter(c => c.type === form.type && (!c.archived || c.id === cur));
   sel.innerHTML = opts.map(c => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('');
@@ -420,8 +478,7 @@ function saveForm() {
   if (!(amount > 0)) return toast('Vul een bedrag in');
   const date = val('f-date'); if (!date) return toast('Kies een datum');
   const now = Date.now();
-  const type = form.type;
-  const base = { id: form.id || uid(), type, amount, cat: type === 'settle' ? '' : val('f-cat'), payer: +form.payer, split: type === 'out' ? String(form.split) : 'shared', note: val('f-note').trim(), updatedAt: now, deleted: false };
+  const base = { id: form.id || uid(), type: form.type, amount, cat: val('f-cat'), note: val('f-note').trim(), updatedAt: now, deleted: false };
   if (form.kind === 'rec') {
     upsert(data.rec, Object.assign(base, { freq: form.freq, start: date, end: val('f-end') || null }));
     generateRecurring(data, parseYmd(ymd(new Date())), now);
@@ -432,10 +489,37 @@ function saveForm() {
   closeModal(); touch(); toast('Opgeslagen');
 }
 function delForm() {
-  const arr = form.kind === 'rec' ? data.rec : data.tx;
+  const arr = form.kind === 'tx' ? data.tx : data.rec;
   const x = arr.find(a => a.id === form.id);
   if (x) { x.deleted = true; x.updatedAt = Date.now(); }
   closeModal(); touch(); toast('Verwijderd');
+}
+function openGoal(r) {
+  const today = ymd(new Date());
+  const o = Object.assign({ note: '', amount: '', start: today.slice(0, 8) + '01', target: '', saved0: '' }, r || {});
+  const isNew = !(r && r.id);
+  form = { kind: 'goal', id: o.id || null };
+  modal(`<h2>${isNew ? 'Nieuw spaardoel' : 'Spaardoel aanpassen'}</h2>
+    <label>Naam</label><input id="g-name" value="${esc(o.note)}" maxlength="40" placeholder="bv. Vakantie of Noodfonds">
+    <label>Bedrag per maand (€)</label><input id="g-amount" inputmode="decimal" placeholder="0,00" value="${numStr(o.amount)}">
+    <label>Doelbedrag (€) — leeg laten om gewoon te blijven sparen</label><input id="g-target" inputmode="decimal" placeholder="0,00" value="${numStr(o.target)}">
+    <label>Al gespaard (€, optioneel)</label><input id="g-saved" inputmode="decimal" placeholder="0,00" value="${numStr(o.saved0)}">
+    <label>Eerste maandelijkse storting op</label><input id="g-start" type="date" value="${esc(o.start)}">
+    <button class="btn" data-a="savegoal">Opslaan</button>
+    ${isNew ? '' : '<button class="btn danger" data-a="delform">Verwijderen</button>'}
+    <button class="btn sec" data-a="close">Annuleren</button>`);
+}
+function saveGoal() {
+  const name = val('g-name').trim(), amount = parseAmount(val('g-amount'));
+  const target = parseAmount(val('g-target')), saved0 = parseAmount(val('g-saved')), start = val('g-start');
+  if (!name) return toast('Geef het spaardoel een naam');
+  if (!(amount > 0)) return toast('Vul een maandbedrag in');
+  if (!start) return toast('Kies een startdatum');
+  if (target > 0 && saved0 >= target) return toast('Het doelbedrag is al bereikt');
+  const now = Date.now();
+  upsert(data.rec, { id: form.id || uid(), type: 'out', amount, cat: SAVE_CAT.id, start, end: null, freq: 'monthly', note: name, goal: true, target: target > 0 ? target : 0, saved0, updatedAt: now, deleted: false });
+  generateRecurring(data, parseYmd(ymd(new Date())), now);
+  closeModal(); touch(); toast('Opgeslagen');
 }
 function openBudget(id) {
   const c = catById(id), b = data.settings.budgets[id];
@@ -453,14 +537,13 @@ function openCat(id) {
     ${id ? '<button class="btn danger" data-a="archivecat">Verbergen</button>' : ''}
     <button class="btn sec" data-a="close">Annuleren</button>`);
 }
-function askWho() {
-  modal(`<h2>Wie ben jij?</h2><div class="msg">Zo staat jouw naam standaard bij "wie betaalde".</div>
-    <div class="seg" style="margin-top:12px">${[0, 1].map(i => `<button data-a="me" data-v="${i}" data-close="1">${esc(N(i))}</button>`).join('')}</div>`);
-}
 function welcome() {
-  modal(`<h2>Welkom 👋</h2><div class="msg">Jullie financiën, samen bijgehouden en gedeeld via Google Drive.</div>
+  modal(`<h2>Welkom 👋</h2><div class="msg">Jullie gezamenlijke rekening, samen bijgehouden en gedeeld via Google Drive.</div>
     <label>Jouw naam</label><input id="w-n0" placeholder="bv. Jan">
+    <label>Jouw netto maandinkomen (€)</label><input id="w-i0" inputmode="decimal" placeholder="0,00">
     <label>Naam van je partner</label><input id="w-n1" placeholder="bv. Lisa">
+    <label>Netto maandinkomen van je partner (€)</label><input id="w-i1" inputmode="decimal" placeholder="0,00">
+    <div class="msg">De inkomens bepalen hoe het maandelijkse stortingsbedrag verdeeld wordt. Je kunt ze later aanpassen.</div>
     <button class="btn" data-a="wstart">Nieuw beginnen</button>
     <button class="btn sec" data-a="wjoin">Mijn partner heeft al een app, aansluiten</button>`);
 }
@@ -487,8 +570,10 @@ const actions = {
   filter(v) { ui.filter = v; render(); },
   add() { openForm('tx'); },
   addrec() { openForm('rec'); },
+  addgoal() { openGoal(); },
   edit(v) { const t = data.tx.find(x => x.id === v); if (t) openForm('tx', t); },
   editrec(v) { const r = data.rec.find(x => x.id === v); if (r) openForm('rec', Object.assign({}, r, { date: r.start })); },
+  editgoal(v) { const r = data.rec.find(x => x.id === v); if (r) openGoal(r); },
   close() { closeModal(); },
   seg(v, el) {
     const k = el.dataset.k; form[k] = v;
@@ -496,11 +581,8 @@ const actions = {
     if (k === 'type' && document.getElementById('f-cat')) { form.cat = ''; document.getElementById('f-cat').value = ''; applyType(); }
   },
   saveform() { saveForm(); },
+  savegoal() { saveGoal(); },
   delform() { delForm(); },
-  dosettle() {
-    const o = owedFrom(balances(data.tx)); if (!o) return;
-    openForm('tx', { type: 'settle', amount: o.amount, payer: o.debtor, note: 'Verrekening' });
-  },
   budget(v) { openBudget(v); },
   savebudget(v) {
     const a = parseAmount(val('b-amount'));
@@ -520,11 +602,12 @@ const actions = {
     const c = data.settings.categories.find(x => x.id === form.id); if (c) c.archived = true;
     closeModal(); touchSettings();
   },
-  me(v, el) { cfg.me = +v; saveCfg(); if (el.dataset.close) closeModal(); render(); },
   savenames() {
     const a = val('s-n0').trim(), b = val('s-n1').trim();
     if (!a || !b) return toast('Vul beide namen in');
-    data.settings.names = [a, b]; touchSettings(); toast('Opgeslagen');
+    data.settings.names = [a, b];
+    data.settings.incomes = [parseAmount(val('s-i0')), parseAmount(val('s-i1'))];
+    touchSettings(); toast('Opgeslagen');
   },
   savedrive() {
     cfg.clientId = val('s-cid').trim();
@@ -540,8 +623,10 @@ const actions = {
   wstart() {
     const a = val('w-n0').trim(), b = val('w-n1').trim();
     if (!a || !b) return toast('Vul beide namen in');
-    data.settings.names = [a, b]; data.settings.updatedAt = Date.now();
-    cfg.me = 0; cfg.welcomed = true; saveCfg(); closeModal(); touch();
+    data.settings.names = [a, b];
+    data.settings.incomes = [parseAmount(val('w-i0')), parseAmount(val('w-i1'))];
+    data.settings.updatedAt = Date.now();
+    cfg.welcomed = true; saveCfg(); closeModal(); touch();
   },
   wjoin() { cfg.welcomed = true; saveCfg(); closeModal(); ui.tab = 'settings'; render(); toast('Vul hier client ID en Drive-map in'); }
 };
@@ -623,7 +708,6 @@ async function sync(interactive) {
     data = merged; saveData();
     cfg.lastSync = Date.now(); saveCfg();
     status = { state: 'ok', msg: '' };
-    if (cfg.me == null && data.settings.updatedAt > 0) { render(); askWho(); }
   } catch (e) {
     if (e.login || /popup|login|access_denied|interaction_required|geladen/i.test(e.message)) status = { state: interactive ? 'error' : 'login', msg: interactive ? 'Aanmelden bij Google mislukt: ' + e.message : 'Tik op het wolkje om in te loggen bij Google' };
     else if (e.status === 404) status = { state: 'error', msg: 'Map niet gevonden of geen toegang. Controleer de link en of de map met jouw Google-account gedeeld is.' };
