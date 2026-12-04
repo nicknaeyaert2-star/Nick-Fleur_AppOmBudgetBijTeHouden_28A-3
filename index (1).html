@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Onze Financiën</title>
+<style>
+:root{--bg:#f3f6f6;--card:#fff;--tx:#14201f;--mut:#667775;--pri:#0f766e;--priT:#fff;--in:#16a34a;--out:#dc2626;--line:#e3eaea;--chip:#e7efee}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#17211f;--tx:#e8f0ef;--mut:#92a5a2;--pri:#2dd4bf;--priT:#06201c;--in:#4ade80;--out:#f87171;--line:#26332f;--chip:#22302d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+#app{max-width:560px;margin:0 auto;min-height:100dvh;padding:0 14px calc(130px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 0 10px}
+header h1{font-size:20px;margin:0}
+.chip{border:0;background:var(--chip);color:var(--tx);border-radius:999px;padding:6px 12px;font-size:13px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--mut);font-weight:600}
+.hero{background:var(--pri);color:var(--priT)}
+.hero .big{font-size:34px;font-weight:700;margin:2px 0 10px}
+.hero .two{display:flex;gap:18px}.hero small{color:inherit;opacity:.85;display:block}
+.pair{display:flex;gap:10px;margin-top:12px}
+.pair>div{flex:1;background:var(--chip);border-radius:12px;padding:10px 12px;min-width:0}
+.pair b{display:block;font-size:22px}
+.pair small{display:block;color:var(--mut)}
+.hero .pair>div{background:rgba(255,255,255,.16)}
+.hero .pair small{color:inherit;opacity:.85}
+.monthnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+.monthnav button{border:0;background:var(--chip);color:var(--tx);width:40px;height:40px;border-radius:12px;font-size:20px}
+.monthnav b{text-transform:capitalize}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.ico{width:40px;height:40px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:20px;flex:none}
+.grow{flex:1;min-width:0}.t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{font-size:13px;color:var(--mut)}
+.amt{font-weight:700;white-space:nowrap}.amt.in{color:var(--in)}.amt.out{color:var(--out)}
+.dh{font-size:13px;color:var(--mut);margin:14px 4px 6px;text-transform:capitalize}
+.crow{margin:0 0 14px}.ctop{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
+.bar{height:8px;background:var(--chip);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri);border-radius:6px}.bar i.over{background:var(--out)}
+small{color:var(--mut)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+.tabbar>div{max-width:560px;margin:0 auto;display:flex;width:100%}
+.tabbar button{flex:1;border:0;background:none;color:var(--mut);padding:8px 0 7px;font-size:11px}
+.tabbar button span{display:block;font-size:20px}.tabbar button.on{color:var(--pri);font-weight:700}
+.fab{position:fixed;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;background:var(--pri);color:var(--priT);font-size:32px;box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:7}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;background:var(--pri);color:var(--priT);margin-top:10px}
+.btn.sec{background:var(--chip);color:var(--tx)}.btn.danger{background:none;color:var(--out)}
+.btn.sm{display:inline-block;width:auto;padding:9px 14px;font-size:14px;margin:6px 6px 0 0}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit}
+.seg{display:flex;gap:6px}.seg button{flex:1;border:0;background:var(--chip);color:var(--tx);padding:10px 4px;border-radius:10px;font-size:14px}
+.seg button.on{background:var(--pri);color:var(--priT);font-weight:700}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#modal.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:19px}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30}
+.empty{text-align:center;color:var(--mut);padding:18px 8px}
+.filters{display:flex;gap:6px;margin:0 0 8px}.filters button{border:0;background:var(--chip);color:var(--tx);padding:7px 14px;border-radius:999px;font-size:14px}.filters button.on{background:var(--pri);color:var(--priT)}
+.msg{font-size:13px;color:var(--mut);margin-top:8px}.err{color:var(--out)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<noscript>Deze app heeft JavaScript nodig.</noscript>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+'use strict';
+/* ===== Instellingen =====
+   Je kunt hier je Google "client ID" invullen zodat je dat niet op elke gsm hoeft te typen.
+   Laat leeg om het in de app (Instellingen) in te vullen. */
+const CONFIG = { clientId: '' };
+const SCOPE = 'https://www.googleapis.com/auth/drive';
+const FILE_NAME = 'financien.json';
+
+//#core-start
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const round2 = n => Math.round(n * 100) / 100;
+const parseAmount = s => { const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? round2(n) : 0; };
+const SAVE_CAT = { id: 'c_save', name: 'Sparen', icon: '🐷', type: 'out', archived: false };
+
+function defaultCategories() {
+  return [
+    ['c_groc', 'Boodschappen', '🛒', 'out'], ['c_home', 'Huur / hypotheek', '🏠', 'out'], ['c_util', 'Energie & water', '💡', 'out'],
+    ['c_trans', 'Transport', '🚗', 'out'], ['c_eat', 'Uit eten', '🍽️', 'out'], ['c_fun', 'Vrije tijd', '🎉', 'out'],
+    ['c_health', 'Gezondheid', '💊', 'out'], ['c_subs', 'Abonnementen', '📱', 'out'], ['c_cloth', 'Kleding', '👕', 'out'],
+    ['c_trip', 'Reizen', '✈️', 'out'], ['c_save', 'Sparen', '🐷', 'out'], ['c_other', 'Overig', '📦', 'out'],
+    ['c_salary', 'Loon', '💼', 'in'], ['c_inother', 'Overig inkomen', '💰', 'in']
+  ].map(([id, name, icon, type]) => ({ id, name, icon, type, archived: false }));
+}
+function defaultData() {
+  return { v: 2, settings: { names: ['Ik', 'Partner'], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
+}
+function normalize(d) {
+  const base = defaultData();
+  if (!d || typeof d !== 'object') return base;
+  const s = d.settings || {};
+  let cats = Array.isArray(s.categories) && s.categories.length ? s.categories : base.settings.categories;
+  if (!cats.some(c => c.id === SAVE_CAT.id)) cats = cats.concat([Object.assign({}, SAVE_CAT)]);
+  return {
+    v: 2,
+    settings: {
+      names: Array.isArray(s.names) && s.names.length === 2 ? s.names : base.settings.names,
+      categories: cats,
+      budgets: s.budgets && typeof s.budgets === 'object' ? s.budgets : {},
+      updatedAt: s.updatedAt || 0
+    },
+    tx: Array.isArray(d.tx) ? d.tx : [],
+    rec: Array.isArray(d.rec) ? d.rec : []
+  };
+}
+
+/* ----- Spaardoelen (een vaste maandelijkse kost met optioneel doelbedrag) ----- */
+const monthIndex = (startStr, key) => { const [sy, sm] = startStr.split('-').map(Number), [ky, km] = key.split('-').map(Number); return (ky - sy) * 12 + (km - sm); };
+/* aantal maandelijkse bijdragen tot het doel bereikt is; null = geen doel (onbeperkt) */
+function goalCount(r) {
+  if (!r.goal || !(r.target > 0)) return null;
+  const rest = round2(r.target - (r.saved0 || 0));
+  return rest > 0 && r.amount > 0 ? Math.ceil(round2(rest / r.amount)) : 0;
+}
+/* bijdrage nummer k (0-gebaseerd); de laatste is het resterende bedrag */
+function goalAmount(r, k) {
+  const n = goalCount(r);
+  if (n === null) return r.amount;
+  if (k < 0 || k >= n) return 0;
+  if (k === n - 1) return round2(r.target - (r.saved0 || 0) - (n - 1) * r.amount);
+  return r.amount;
+}
+function goalEnd(r) {
+  const n = goalCount(r);
+  if (!n) return null;
+  const s = parseYmd(r.start);
+  return ymd(new Date(s.getFullYear(), s.getMonth() + n - 1, 1)).slice(0, 7);
+}
+const goalSaved = (data, r) => round2((r.saved0 || 0) + data.tx.filter(t => !t.deleted && t.rid === r.id).reduce((a, t) => a + t.amount, 0));
+
+/* Datums waarop een vaste post moet voorkomen, tot en met `upto` */
+function occurrences(rec, upto) {
+  const out = [];
+  const start = parseYmd(rec.start);
+  const end = rec.end ? parseYmd(rec.end) : null;
+  const limit = end && end < upto ? end : upto;
+  if (start > limit) return out;
+  if (rec.freq === 'weekly') {
+    for (let d = new Date(start), i = 0; d <= limit && i < 2000; d.setDate(d.getDate() + 7), i++) out.push(ymd(d));
+  } else if (rec.freq === 'yearly') {
+    for (let y = start.getFullYear(); y <= limit.getFullYear() && out.length < 200; y++) {
+      const dd = Math.min(start.getDate(), daysInMonth(y, start.getMonth()));
+      const d = new Date(y, start.getMonth(), dd);
+      if (d >= start && d <= limit) out.push(ymd(d));
+    }
+  } else {
+    let y = start.getFullYear(), m = start.getMonth();
+    for (let i = 0; i < 1200; i++) {
+      const dd = Math.min(start.getDate(), daysInMonth(y, m));
+      const d = new Date(y, m, dd);
+      if (d > limit) break;
+      if (d >= start) out.push(ymd(d));
+      m++; if (m > 11) { m = 0; y++; }
+    }
+  }
+  return out;
+}
+/* Deterministische id => beide gsm's maken dezelfde transactie, geen dubbels */
+function generateRecurring(data, today, now) {
+  const have = new Set(data.tx.map(t => t.id));
+  let n = 0;
+  for (const r of data.rec) {
+    if (r.deleted) continue;
+    let dates = occurrences(r, today);
+    if (r.goal) { const c = goalCount(r); if (c !== null) dates = dates.slice(0, c); }
+    dates.forEach((date, k) => {
+      const id = `r_${r.id}_${date}`;
+      if (have.has(id)) return;
+      const amount = r.goal ? goalAmount(r, k) : r.amount;
+      if (!(amount > 0)) return;
+      data.tx.push(Object.assign({ id, type: r.type, amount, cat: r.cat, date, note: r.note, rid: r.id, updatedAt: now, deleted: false }, r.type === 'in' && (r.who === 0 || r.who === 1) ? { who: r.who } : {}));
+      have.add(id); n++;
+    });
+  }
+  return n;
+}
+
+/* ----- Maandplanning: wat moet er op de gezamenlijke rekening staan? ----- */
+function monthBounds(key) { const [y, m] = key.split('-').map(Number); return [new Date(y, m - 1, 1), new Date(y, m, 0)]; }
+/* Maandbedrag van een vaste post: wekelijks omgerekend, jaarlijks over 12 maanden verspreid */
+function plannedAmount(r, key) {
+  if (r.deleted) return 0;
+  const [first, last] = monthBounds(key);
+  if (parseYmd(r.start) > last) return 0;
+  if (r.end && parseYmd(r.end) < first) return 0;
+  if (r.goal) return goalAmount(r, monthIndex(r.start, key));
+  if (r.freq === 'weekly') return round2(r.amount * 52 / 12);
+  if (r.freq === 'yearly') return round2(r.amount / 12);
+  return r.amount;
+}
+/* Verdeel een bedrag naar inkomen; het tweede bedrag is de rest zodat het exact optelt */
+function splitByIncome(total, incomes) {
+  const a = Math.max(0, +incomes[0] || 0), b = Math.max(0, +incomes[1] || 0), t = a + b;
+  const r0 = t > 0 ? a / t : 0.5;
+  const p0 = round2(total * r0);
+  return { r: [r0, 1 - r0], p: [p0, round2(total - p0)], fallback: t <= 0 };
+}
+/* Inkomen per persoon in een maand: vaste inkomsten (maandbedrag) + losse inkomsten van die maand */
+function incomeOf(data, key) {
+  const inc = [0, 0];
+  for (const r of data.rec) {
+    if (r.type !== 'in' || r.goal || (r.who !== 0 && r.who !== 1)) continue;
+    inc[r.who] += plannedAmount(r, key);
+  }
+  for (const t of data.tx) {
+    if (t.deleted || t.type !== 'in' || t.rid || (t.who !== 0 && t.who !== 1) || !t.date.startsWith(key)) continue;
+    inc[t.who] += t.amount;
+  }
+  return inc.map(round2);
+}
+/* Inkomens voor de verdeling; staat er die maand niets, dan de laatste maand (tot 24 terug) met inkomen */
+function incomeBasis(data, key) {
+  let k = key;
+  for (let i = 0; i < 25; i++) {
+    const inc = incomeOf(data, k);
+    if (inc[0] + inc[1] > 0) return { inc, key: k };
+    const [y, m] = k.split('-').map(Number);
+    const d = new Date(y, m - 2, 1);
+    k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  }
+  return { inc: [0, 0], key: null };
+}
+function plan(data, key) {
+  const fixed = [], goals = [];
+  for (const r of data.rec) {
+    if (r.type === 'in') continue;
+    const amt = plannedAmount(r, key);
+    if (!(amt > 0)) continue;
+    if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
+  }
+  /* Overige uitgaven: per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of er geen budget is */
+  const spent = {};
+  for (const t of data.tx) {
+    if (t.deleted || t.type !== 'out' || t.rid || !t.date.startsWith(key)) continue;
+    spent[t.cat] = round2((spent[t.cat] || 0) + t.amount);
+  }
+  const budgetOf = id => data.settings.categories.some(c => c.id === id && c.type === 'out' && !c.archived) && data.settings.budgets[id] > 0 ? +data.settings.budgets[id] : 0;
+  const ids = new Set(Object.keys(spent));
+  data.settings.categories.forEach(c => { if (budgetOf(c.id) > 0) ids.add(c.id); });
+  const varItems = [...ids]
+    .map(id => { const budget = budgetOf(id), sp = spent[id] || 0; return { id, amt: Math.max(budget, sp), budget, spent: sp }; })
+    .filter(i => i.amt > 0)
+    .sort((x, y) => y.amt - x.amt);
+  const sumOf = a => round2(a.reduce((x, i) => x + i.amt, 0));
+  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), varSum = sumOf(varItems);
+  const total = round2(fixedSum + goalSum + varSum);
+  const basis = incomeBasis(data, key);
+  return { fixed, goals, varItems, fixedSum, goalSum, varSum, total, basis, split: splitByIncome(total, basis.inc) };
+}
+
+function mergeList(a, b) {
+  const m = new Map();
+  for (const x of [...a, ...b]) {
+    const o = m.get(x.id);
+    if (!o || (x.updatedAt || 0) > (o.updatedAt || 0)) m.set(x.id, x);
+  }
+  return [...m.values()];
+}
+function mergeData(l, r) {
+  l = normalize(l); r = normalize(r);
+  return { v: 2, settings: r.settings.updatedAt > l.settings.updatedAt ? r.settings : l.settings, tx: mergeList(l.tx, r.tx), rec: mergeList(l.rec, r.rec) };
+}
+function canon(d) {
+  const x = normalize(d);
+  return JSON.stringify({ s: x.settings, t: [...x.tx].sort((a, b) => a.id < b.id ? -1 : 1), r: [...x.rec].sort((a, b) => a.id < b.id ? -1 : 1) });
+}
+function parseFolderId(s) {
+  s = String(s || '').trim();
+  let m = s.match(/\/folders\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  return /^[a-zA-Z0-9_-]{10,}$/.test(s) ? s : '';
+}
+//#core-end
+
+/* ===== Opslag ===== */
+const LS_DATA = 'fin.data.v1', LS_CFG = 'fin.cfg.v1';
+const safeParse = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+let cfg = Object.assign({ clientId: '', folderId: '', welcomed: false, lastSync: 0, token: '', tokenExp: 0, consented: false }, safeParse(LS_CFG) || {});
+cfg.clientId = cfg.clientId || CONFIG.clientId;
+let data = normalize(safeParse(LS_DATA));
+const saveCfg = () => { try { localStorage.setItem(LS_CFG, JSON.stringify(cfg)); } catch (e) {} };
+const saveData = () => { try { localStorage.setItem(LS_DATA, JSON.stringify(data)); } catch (e) {} };
+
+/* ===== Helpers ===== */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' });
+const eur = n => fmt.format(n || 0);
+const N = i => data.settings.names[i];
+const nowMonth = () => ymd(new Date()).slice(0, 7);
+const monthLabel = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' }); };
+const monthShort = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('nl-BE', { month: 'short' }).replace('.', ''); };
+const shiftMonth = (k, d) => { const [y, m] = k.split('-').map(Number); const dt = new Date(y, m - 1 + d, 1); return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}`; };
+const dateLabel = s => parseYmd(s).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'long' });
+const timeLabel = ts => new Date(ts).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+const catById = id => data.settings.categories.find(c => c.id === id) || { id, name: 'Overig', icon: '📦', type: 'out' };
+const liveTx = () => data.tx.filter(t => !t.deleted && t.type !== 'settle');
+const monthTx = k => liveTx().filter(t => t.date.startsWith(k));
+const sum = (arr, f) => round2(arr.reduce((a, t) => a + f(t), 0));
+const FREQ = { monthly: 'Maandelijks', weekly: 'Wekelijks', yearly: 'Jaarlijks' };
+
+let ui = { tab: 'home', month: nowMonth(), filter: 'all' };
+let form = null, deferredPrompt = null, toastTimer = null;
+let status = { state: cfg.folderId && cfg.clientId ? 'idle' : 'off', msg: '' };
+
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(e => e.remove());
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 2200);
+}
+function modal(html) { const m = document.getElementById('modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.classList.add('open'); }
+function closeModal() { const m = document.getElementById('modal'); m.classList.remove('open'); m.innerHTML = ''; form = null; }
+const val = id => { const e = document.getElementById(id); return e ? e.value : ''; };
+
+function touch() { saveData(); render(); scheduleSync(); }
+function touchSettings() { data.settings.updatedAt = Date.now(); touch(); }
+function upsert(arr, obj) { const i = arr.findIndex(x => x.id === obj.id); if (i >= 0) arr[i] = obj; else arr.push(obj); }
+
+/* ===== Weergave ===== */
+function header() {
+  const chips = { off: '☁️ Niet gekoppeld', idle: '☁️ Synchroniseren', busy: '⏳ Synchroniseren…', ok: `✅ ${cfg.lastSync ? timeLabel(cfg.lastSync) : ''}`, offline: '📴 Offline', login: '🔑 Aanmelden', error: '⚠️ Fout' };
+  return `<header><h1>💶 ${esc(N(0))} & ${esc(N(1))}</h1><button class="chip" data-a="chip">${chips[status.state]}</button></header>`;
+}
+function tabbar() {
+  const t = [['home', '🏠', 'Overzicht'], ['tx', '🧾', 'Transacties'], ['deposit', '🏦', 'Storting'], ['budget', '🎯', 'Budget'], ['settings', '⚙️', 'Instellingen']];
+  return `<nav class="tabbar"><div>${t.map(([k, i, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? 'on' : ''}"><span>${i}</span>${l}</button>`).join('')}</div></nav>`;
+}
+const fab = () => (ui.tab === 'home' || ui.tab === 'tx') ? '<button class="fab" data-a="add" aria-label="Toevoegen">+</button>' : '';
+function monthNav() {
+  return `<div class="monthnav"><button data-a="mprev">‹</button><b>${esc(monthLabel(ui.month))}</b><button data-a="mnext">›</button></div>`;
+}
+function txRow(t) {
+  const c = catById(t.cat);
+  return `<div class="row" data-a="edit" data-v="${esc(t.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(t.note || c.name)}</div><div class="s">${esc(c.name)}${t.type === 'in' && (t.who === 0 || t.who === 1) ? ' · ' + esc(N(t.who)) : ''}${t.rid ? ' · vast' : ''}</div></div><div class="amt ${t.type}">${t.type === 'in' ? '+' : '−'}${eur(t.amount)}</div></div>`;
+}
+const pcts = sp => { const a = Math.round(sp.r[0] * 100); return [a, 100 - a]; };
+function pairHtml(sp) {
+  const pc = pcts(sp);
+  return `<div class="pair">${[0, 1].map(i => `<div><small>${esc(N(i))} · ${pc[i]}%</small><b>${eur(sp.p[i])}</b></div>`).join('')}</div>`;
+}
+function goalRow(r) {
+  const saved = goalSaved(data, r), tg = r.target > 0 ? r.target : 0;
+  const pct = tg ? Math.min(100, saved / tg * 100) : 0;
+  const endK = goalEnd(r);
+  const sub = `${eur(r.amount)} per maand` + (tg ? (saved >= tg ? ' · doel bereikt 🎉' : endK ? ` · klaar in ${monthLabel(endK)}` : '') : '');
+  return `<div class="crow" data-a="editgoal" data-v="${esc(r.id)}"><div class="ctop"><span>🐷 ${esc(r.note || 'Spaardoel')}</span><span>${eur(saved)}${tg ? ` <small>/ ${eur(tg)}</small>` : ''}</span></div>${tg ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}<div class="s">${esc(sub)}</div></div>`;
+}
+
+function chart6() {
+  const months = []; for (let i = 5; i >= 0; i--) months.push(shiftMonth(ui.month, -i));
+  const vals = months.map(k => { const t = monthTx(k); return { k, i: sum(t.filter(x => x.type === 'in'), x => x.amount), o: sum(t.filter(x => x.type === 'out'), x => x.amount) }; });
+  const max = Math.max(1, ...vals.map(v => Math.max(v.i, v.o)));
+  const H = 100;
+  const bars = vals.map((v, idx) => {
+    const x = 8 + idx * 52, hi = v.i / max * H, ho = v.o / max * H;
+    return `<rect x="${x}" y="${H - hi + 6}" width="20" height="${hi}" rx="3" style="fill:var(--in)"/><rect x="${x + 22}" y="${H - ho + 6}" width="20" height="${ho}" rx="3" style="fill:var(--out)"/><text x="${x + 21}" y="128" text-anchor="middle" font-size="11" style="fill:var(--mut)">${esc(monthShort(v.k))}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 320 134" width="100%" role="img" aria-label="Laatste 6 maanden">${bars}</svg><div class="s"><span style="color:var(--in)">■</span> inkomsten &nbsp; <span style="color:var(--out)">■</span> uitgaven</div>`;
+}
+
+const views = {
+  home() {
+    const t = monthTx(ui.month);
+    const inc = sum(t.filter(x => x.type === 'in'), x => x.amount), out = sum(t.filter(x => x.type === 'out'), x => x.amount);
+    const byCat = new Map();
+    t.filter(x => x.type === 'out').forEach(x => byCat.set(x.cat, (byCat.get(x.cat) || 0) + x.amount));
+    const rows = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
+    const maxSpent = rows.length ? rows[0][1] : 1;
+    const cats = rows.map(([id, spent]) => {
+      const c = catById(id);
+      return `<div class="crow"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(spent)}</span></div><div class="bar"><i style="width:${spent / maxSpent * 100}%"></i></div></div>`;
+    }).join('');
+    const p = plan(data, ui.month);
+    return `${monthNav()}
+      <div class="card hero"><small>Saldo van de maand</small><div class="big">${eur(round2(inc - out))}</div>
+      <div class="two"><div><small>Inkomsten</small>${eur(inc)}</div><div><small>Uitgaven</small>${eur(out)}</div></div></div>
+      <div class="card" data-a="tab" data-v="deposit"><h3>Te storten op de gezamenlijke rekening</h3><div class="big" style="font-size:24px;font-weight:700">${eur(p.total)}</div>${pairHtml(p.split)}</div>
+      <div class="card"><h3>Uitgaven per categorie</h3>${cats || '<div class="empty">Nog geen uitgaven deze maand</div>'}</div>
+      <div class="card"><h3>Laatste 6 maanden</h3>${chart6()}</div>`;
+  },
+  tx() {
+    let t = monthTx(ui.month).filter(x => ui.filter === 'all' || x.type === ui.filter);
+    t.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updatedAt || 0) - (a.updatedAt || 0));
+    let html = '', last = '';
+    for (const x of t) {
+      if (x.date !== last) { if (last) html += '</div>'; html += `<div class="dh">${esc(dateLabel(x.date))}</div><div class="card">`; last = x.date; }
+      html += txRow(x);
+    }
+    if (last) html += '</div>';
+    const f = [['all', 'Alles'], ['out', 'Uitgaven'], ['in', 'Inkomsten']];
+    return `${monthNav()}<div class="filters">${f.map(([k, l]) => `<button data-a="filter" data-v="${k}" class="${ui.filter === k ? 'on' : ''}">${l}</button>`).join('')}</div>${html || '<div class="empty">Geen transacties. Tik op + om er een toe te voegen.</div>'}`;
+  },
+  deposit() {
+    const p = plan(data, ui.month), sp = p.split;
+    const fixedRows = p.fixed.map(({ r, amt }) => {
+      const c = catById(r.cat);
+      const how = r.freq === 'weekly' ? `${eur(r.amount)} wekelijks, omgerekend` : r.freq === 'yearly' ? `${eur(r.amount)} per jaar, gedeeld door 12` : 'Maandelijks';
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
+    }).join('');
+    const goalRows = p.goals.map(({ r, amt }) => `<div class="row" data-a="editgoal" data-v="${esc(r.id)}"><div class="ico">🐷</div><div class="grow"><div class="t">${esc(r.note || 'Spaardoel')}</div><div class="s">Spaardoel</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
+    const varRows = p.varItems.map(({ id, amt, budget, spent }) => {
+      const c = catById(id);
+      const how = budget && spent > budget ? `Boven budget (${eur(budget)}), werkelijk ${eur(spent)}` : budget ? `Maandbudget ${eur(budget)} · ${eur(spent)} uitgegeven` : 'Werkelijk uitgegeven, geen budget';
+      return `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
+    }).join('');
+    const bs = p.basis;
+    const pc = pcts(sp);
+    const incomeCard = sp.fallback
+      ? `<div class="card"><h3>Verdeling</h3><div class="s">Er is nog geen loon geregistreerd, dus het bedrag wordt 50/50 verdeeld. Voeg het loon van jullie beiden toe als <b>Inkomst</b> en kies bij welke persoon het hoort.</div></div>`
+      : `<div class="card"><h3>Verdeling naar inkomen${bs.key && bs.key !== ui.month ? ` · loon van ${esc(monthLabel(bs.key))}` : ''}</h3>${[0, 1].map(i => `<div class="row"><div class="grow"><div class="t">${esc(N(i))}</div><div class="s">Inkomen ${eur(bs.inc[i])}</div></div><div class="amt">${pc[i]}%</div></div>`).join('')}</div>`;
+    return `${monthNav()}
+      <div class="card hero"><small>Totaal te storten in ${esc(monthLabel(ui.month))}</small><div class="big">${eur(p.total)}</div>${pairHtml(sp)}</div>
+      ${incomeCard}
+      <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${fixedRows || '<div class="empty">Nog geen vaste kosten. Voeg ze toe bij Budget.</div>'}</div>
+      <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goalRows || '<div class="empty">Nog geen spaardoelen. Voeg ze toe bij Budget.</div>'}</div>
+      <div class="card"><h3>Overige uitgaven · ${eur(p.varSum)}</h3>${varRows || '<div class="empty">Nog geen budget of uitgaven deze maand</div>'}</div>
+      <div class="msg">Jaarlijkse kosten worden over 12 maanden verspreid en wekelijkse kosten omgerekend naar een maandbedrag, zodat het bedrag elke maand gelijk blijft.</div>`;
+  },
+  budget() {
+    const t = monthTx(ui.month).filter(x => x.type === 'out' && !x.rid);
+    const spent = id => sum(t.filter(x => x.cat === id), x => x.amount);
+    const cats = data.settings.categories.filter(c => c.type === 'out' && !c.archived);
+    const rows = cats.map(c => {
+      const b = data.settings.budgets[c.id], s = spent(c.id);
+      const pct = b ? Math.min(100, s / b * 100) : 0;
+      return `<div class="crow" data-a="budget" data-v="${esc(c.id)}"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(s)} <small>/ ${b ? eur(b) : 'geen budget'}</small></span></div><div class="bar"><i style="width:${pct}%" class="${b && s > b ? 'over' : ''}"></i></div></div>`;
+    }).join('');
+    const totalB = round2(cats.reduce((a, c) => a + (+data.settings.budgets[c.id] || 0), 0));
+    const rec = data.rec.filter(r => !r.deleted && !r.goal);
+    const goals = data.rec.filter(r => !r.deleted && r.goal);
+    const recHtml = rec.map(r => {
+      const c = catById(r.cat);
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]}${r.type === 'in' && (r.who === 0 || r.who === 1) ? ' · ' + esc(N(r.who)) : ''} · vanaf ${esc(dateLabel(r.start))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
+    }).join('');
+    return `${monthNav()}
+      <div class="card"><h3>Spaardoelen</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
+      <div class="card"><h3>Vaste kosten &amp; inkomsten</h3>${recHtml || '<div class="empty">Nog niets ingesteld</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost of inkomst</button><div class="msg">Worden automatisch als transactie toegevoegd zodra de datum bereikt is.</div></div>
+      <div class="card"><h3>Budget voor overige uitgaven (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}<div class="msg">Dit geldt enkel voor uitgaven die geen vaste kost of spaardoel zijn. In het te storten bedrag telt per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of als er geen budget is.</div></div>`;
+  },
+  settings() {
+    const cats = data.settings.categories.filter(c => !c.archived);
+    const installBtn = deferredPrompt ? '<button class="btn sec" data-a="install">📲 App installeren</button>' : '<div class="msg">Installeren: open het menu van Chrome (⋮) en kies "App installeren" of "Toevoegen aan startscherm".</div>';
+    return `
+      <div class="card"><h3>Jullie</h3>
+        <label>Naam 1</label><input id="s-n0" value="${esc(N(0))}">
+        <label>Naam 2</label><input id="s-n1" value="${esc(N(1))}">
+        <button class="btn sm" data-a="savenames">Opslaan</button>
+        <div class="msg">De verdeling van het te storten bedrag volgt het loon dat je registreert als <b>Inkomst</b>, met de persoon erbij.</div></div>
+      <div class="card"><h3>Google Drive</h3>
+        <label>Client ID (uit Google Cloud)</label><input id="s-cid" value="${esc(cfg.clientId)}" autocapitalize="off" autocomplete="off" spellcheck="false">
+        <label>Link naar de gedeelde Drive-map</label><input id="s-folder" value="${esc(cfg.folderId ? 'https://drive.google.com/drive/folders/' + cfg.folderId : '')}" autocapitalize="off" autocomplete="off" spellcheck="false">
+        <button class="btn" data-a="savedrive">Opslaan &amp; synchroniseren</button>
+        <div class="msg ${status.state === 'error' ? 'err' : ''}">${esc(status.msg || (cfg.lastSync ? 'Laatst gesynchroniseerd om ' + timeLabel(cfg.lastSync) : 'Nog niet gesynchroniseerd'))}</div></div>
+      <div class="card"><h3>Categorieën</h3>
+        ${cats.map(c => `<div class="row" data-a="editcat" data-v="${esc(c.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${c.type === 'in' ? 'inkomst' : 'uitgave'}</div></div></div>`).join('')}
+        <button class="btn sec" data-a="addcat">+ Categorie</button></div>
+      <div class="card"><h3>App &amp; back-up</h3>${installBtn}
+        <button class="btn sec" data-a="export">Back-up downloaden</button>
+        <button class="btn sec" data-a="import">Back-up importeren (samenvoegen)</button>
+        <input type="file" id="s-file" accept="application/json,.json" style="display:none"></div>`;
+  }
+};
+
+function render() {
+  const app = document.getElementById('app');
+  const y = window.scrollY;
+  app.innerHTML = header() + `<main>${views[ui.tab]()}</main>` + tabbar() + fab();
+  window.scrollTo(0, y);
+}
+
+/* ===== Formulieren ===== */
+function seg(k, opts) {
+  return `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-a="seg" data-k="${k}" data-v="${esc(v)}" class="${String(form[k]) === String(v) ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+}
+const numStr = n => n ? String(n).replace('.', ',') : '';
+function openForm(kind, obj) {
+  const today = ymd(new Date());
+  const o = Object.assign({ type: 'out', amount: '', cat: '', date: today, start: today, note: '', freq: 'monthly', end: '' }, obj || {});
+  const isNew = !(obj && obj.id);
+  form = { kind, id: o.id || null, type: o.type, freq: o.freq, rid: o.rid, cat: o.cat, who: (o.who === 0 || o.who === 1) ? o.who : null };
+  const title = (isNew ? 'Nieuw' : 'Aanpassen') + (kind === 'rec' ? ' · vaste post' : '');
+  modal(`<h2>${title}</h2>
+    ${seg('type', [['out', 'Uitgave'], ['in', 'Inkomst']])}
+    <div id="f-whowrap"><label>Van wie is dit inkomen?</label>${seg('who', [[0, N(0)], [1, N(1)]])}</div>
+    <label>Bedrag (€)</label><input id="f-amount" inputmode="decimal" placeholder="0,00" value="${numStr(o.amount)}">
+    <label>Categorie</label><select id="f-cat"></select>
+    <label>${kind === 'rec' ? 'Startdatum' : 'Datum'}</label><input id="f-date" type="date" value="${esc(kind === 'rec' ? o.start : o.date)}">
+    ${kind === 'rec' ? `<label>Herhaling</label>${seg('freq', [['weekly', 'Wekelijks'], ['monthly', 'Maandelijks'], ['yearly', 'Jaarlijks']])}<label>Einddatum (optioneel)</label><input id="f-end" type="date" value="${esc(o.end || '')}">` : ''}
+    <label>Omschrijving (optioneel)</label><input id="f-note" value="${esc(o.note || '')}" maxlength="80">
+    <button class="btn" data-a="saveform">Opslaan</button>
+    ${isNew ? '' : '<button class="btn danger" data-a="delform">Verwijderen</button>'}
+    <button class="btn sec" data-a="close">Annuleren</button>`);
+  applyType();
+}
+function applyType() {
+  const sel = document.getElementById('f-cat'); if (!sel) return;
+  const ww = document.getElementById('f-whowrap'); if (ww) ww.style.display = form.type === 'in' ? '' : 'none';
+  const cur = sel.value || form.cat;
+  const opts = data.settings.categories.filter(c => c.type === form.type && (!c.archived || c.id === cur));
+  sel.innerHTML = opts.map(c => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('');
+  if (opts.some(c => c.id === cur)) sel.value = cur;
+}
+function saveForm() {
+  const amount = parseAmount(val('f-amount'));
+  if (!(amount > 0)) return toast('Vul een bedrag in');
+  const date = val('f-date'); if (!date) return toast('Kies een datum');
+  const now = Date.now();
+  const who = form.who == null ? null : +form.who;
+  if (form.type === 'in' && who === null) return toast('Kies van wie het inkomen is');
+  const base = { id: form.id || uid(), type: form.type, amount, cat: val('f-cat'), note: val('f-note').trim(), updatedAt: now, deleted: false };
+  if (form.type === 'in') base.who = who;
+  if (form.kind === 'rec') {
+    upsert(data.rec, Object.assign(base, { freq: form.freq, start: date, end: val('f-end') || null }));
+    generateRecurring(data, parseYmd(ymd(new Date())), now);
+  } else {
+    if (form.rid) base.rid = form.rid;
+    upsert(data.tx, Object.assign(base, { date }));
+  }
+  closeModal(); touch(); toast('Opgeslagen');
+}
+function delForm() {
+  const arr = form.kind === 'tx' ? data.tx : data.rec;
+  const x = arr.find(a => a.id === form.id);
+  if (x) { x.deleted = true; x.updatedAt = Date.now(); }
+  closeModal(); touch(); toast('Verwijderd');
+}
+function openGoal(r) {
+  const today = ymd(new Date());
+  const o = Object.assign({ note: '', amount: '', start: today.slice(0, 8) + '01', target: '', saved0: '' }, r || {});
+  const isNew = !(r && r.id);
+  form = { kind: 'goal', id: o.id || null };
+  modal(`<h2>${isNew ? 'Nieuw spaardoel' : 'Spaardoel aanpassen'}</h2>
+    <label>Naam</label><input id="g-name" value="${esc(o.note)}" maxlength="40" placeholder="bv. Vakantie of Noodfonds">
+    <label>Bedrag per maand (€)</label><input id="g-amount" inputmode="decimal" placeholder="0,00" value="${numStr(o.amount)}">
+    <label>Doelbedrag (€) — leeg laten om gewoon te blijven sparen</label><input id="g-target" inputmode="decimal" placeholder="0,00" value="${numStr(o.target)}">
+    <label>Al gespaard (€, optioneel)</label><input id="g-saved" inputmode="decimal" placeholder="0,00" value="${numStr(o.saved0)}">
+    <label>Eerste maandelijkse storting op</label><input id="g-start" type="date" value="${esc(o.start)}">
+    <button class="btn" data-a="savegoal">Opslaan</button>
+    ${isNew ? '' : '<button class="btn danger" data-a="delform">Verwijderen</button>'}
+    <button class="btn sec" data-a="close">Annuleren</button>`);
+}
+function saveGoal() {
+  const name = val('g-name').trim(), amount = parseAmount(val('g-amount'));
+  const target = parseAmount(val('g-target')), saved0 = parseAmount(val('g-saved')), start = val('g-start');
+  if (!name) return toast('Geef het spaardoel een naam');
+  if (!(amount > 0)) return toast('Vul een maandbedrag in');
+  if (!start) return toast('Kies een startdatum');
+  if (target > 0 && saved0 >= target) return toast('Het doelbedrag is al bereikt');
+  const now = Date.now();
+  upsert(data.rec, { id: form.id || uid(), type: 'out', amount, cat: SAVE_CAT.id, start, end: null, freq: 'monthly', note: name, goal: true, target: target > 0 ? target : 0, saved0, updatedAt: now, deleted: false });
+  generateRecurring(data, parseYmd(ymd(new Date())), now);
+  closeModal(); touch(); toast('Opgeslagen');
+}
+function openBudget(id) {
+  const c = catById(id), b = data.settings.budgets[id];
+  modal(`<h2>${esc(c.icon)} ${esc(c.name)}</h2><label>Maandbudget (€) — leeg = geen budget</label><input id="b-amount" inputmode="decimal" value="${b ? String(b).replace('.', ',') : ''}">
+    <button class="btn" data-a="savebudget" data-v="${esc(id)}">Opslaan</button><button class="btn sec" data-a="close">Annuleren</button>`);
+}
+function openCat(id) {
+  const c = id ? catById(id) : { name: '', icon: '🏷️', type: 'out' };
+  form = { id: id || null, type: c.type };
+  modal(`<h2>${id ? 'Categorie aanpassen' : 'Nieuwe categorie'}</h2>
+    <label>Icoon (emoji)</label><input id="c-icon" value="${esc(c.icon)}" maxlength="4">
+    <label>Naam</label><input id="c-name" value="${esc(c.name)}" maxlength="30">
+    ${id ? '' : `<label>Type</label>${seg('type', [['out', 'Uitgave'], ['in', 'Inkomst']])}`}
+    <button class="btn" data-a="savecat">Opslaan</button>
+    ${id ? '<button class="btn danger" data-a="archivecat">Verbergen</button>' : ''}
+    <button class="btn sec" data-a="close">Annuleren</button>`);
+}
+function welcome() {
+  modal(`<h2>Welkom 👋</h2><div class="msg">Jullie gezamenlijke rekening, samen bijgehouden en gedeeld via Google Drive.</div>
+    <label>Jouw naam</label><input id="w-n0" placeholder="bv. Jan">
+    <label>Naam van je partner</label><input id="w-n1" placeholder="bv. Lisa">
+    <div class="msg">Het loon van jullie beiden voeg je daarna toe als Inkomst, met de persoon erbij. Dat bepaalt hoe het maandelijkse stortingsbedrag verdeeld wordt.</div>
+    <button class="btn" data-a="wstart">Nieuw beginnen</button>
+    <button class="btn sec" data-a="wjoin">Mijn partner heeft al een app, aansluiten</button>`);
+}
+
+/* ===== Acties ===== */
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `financien-backup-${ymd(new Date())}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function importBackup(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try { data = mergeData(data, JSON.parse(r.result)); touch(); toast('Back-up samengevoegd'); } catch (e) { toast('Ongeldig bestand'); }
+  };
+  r.readAsText(file);
+}
+
+const actions = {
+  tab(v) { ui.tab = v; render(); window.scrollTo(0, 0); },
+  chip() { if (status.state === 'off') { ui.tab = 'settings'; render(); } else sync(true); },
+  mprev() { ui.month = shiftMonth(ui.month, -1); render(); },
+  mnext() { ui.month = shiftMonth(ui.month, 1); render(); },
+  filter(v) { ui.filter = v; render(); },
+  add() { openForm('tx'); },
+  addrec() { openForm('rec'); },
+  addgoal() { openGoal(); },
+  edit(v) { const t = data.tx.find(x => x.id === v); if (t) openForm('tx', t); },
+  editrec(v) { const r = data.rec.find(x => x.id === v); if (r) openForm('rec', Object.assign({}, r, { date: r.start })); },
+  editgoal(v) { const r = data.rec.find(x => x.id === v); if (r) openGoal(r); },
+  close() { closeModal(); },
+  seg(v, el) {
+    const k = el.dataset.k; form[k] = v;
+    el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
+    if (k === 'type' && document.getElementById('f-cat')) { form.cat = ''; document.getElementById('f-cat').value = ''; applyType(); }
+  },
+  saveform() { saveForm(); },
+  savegoal() { saveGoal(); },
+  delform() { delForm(); },
+  budget(v) { openBudget(v); },
+  savebudget(v) {
+    const a = parseAmount(val('b-amount'));
+    if (a > 0) data.settings.budgets[v] = a; else delete data.settings.budgets[v];
+    closeModal(); touchSettings();
+  },
+  addcat() { openCat(); },
+  editcat(v) { openCat(v); },
+  savecat() {
+    const name = val('c-name').trim(); if (!name) return toast('Geef een naam');
+    const icon = val('c-icon').trim() || '🏷️';
+    if (form.id) { const c = data.settings.categories.find(x => x.id === form.id); c.name = name; c.icon = icon; }
+    else data.settings.categories.push({ id: 'c_' + uid(), name, icon, type: form.type, archived: false });
+    closeModal(); touchSettings();
+  },
+  archivecat() {
+    const c = data.settings.categories.find(x => x.id === form.id); if (c) c.archived = true;
+    closeModal(); touchSettings();
+  },
+  savenames() {
+    const a = val('s-n0').trim(), b = val('s-n1').trim();
+    if (!a || !b) return toast('Vul beide namen in');
+    data.settings.names = [a, b];
+    touchSettings(); toast('Opgeslagen');
+  },
+  savedrive() {
+    cfg.clientId = val('s-cid').trim();
+    const f = parseFolderId(val('s-folder'));
+    if (!cfg.clientId) return toast('Vul de client ID in');
+    if (!f) return toast('Geen geldige map-link');
+    cfg.folderId = f; saveCfg();
+    status = { state: 'idle', msg: '' }; render(); sync(true);
+  },
+  export() { exportBackup(); },
+  import() { const f = document.getElementById('s-file'); f.onchange = () => f.files[0] && importBackup(f.files[0]); f.click(); },
+  install() { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; render(); } },
+  wstart() {
+    const a = val('w-n0').trim(), b = val('w-n1').trim();
+    if (!a || !b) return toast('Vul beide namen in');
+    data.settings.names = [a, b];
+    data.settings.updatedAt = Date.now();
+    cfg.welcomed = true; saveCfg(); closeModal(); touch();
+  },
+  wjoin() { cfg.welcomed = true; saveCfg(); closeModal(); ui.tab = 'settings'; render(); toast('Vul hier client ID en Drive-map in'); }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (!el) { if (e.target.id === 'modal') closeModal(); return; }
+  const f = actions[el.dataset.a]; if (f) f(el.dataset.v, el);
+});
+
+/* ===== Google Drive sync ===== */
+let syncing = false, syncQueued = false, syncTimer = null;
+function setStatus(state, msg) { status = { state, msg: msg || '' }; render(); }
+function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), 1500); }
+
+function requestToken(interactive) {
+  return new Promise((resolve, reject) => {
+    if (!(window.google && google.accounts && google.accounts.oauth2)) return reject(new Error('Google-login niet geladen (geen internet?)'));
+    const c = google.accounts.oauth2.initTokenClient({
+      client_id: cfg.clientId, scope: SCOPE,
+      callback: r => {
+        if (r.error) return reject(new Error(r.error_description || r.error));
+        cfg.token = r.access_token; cfg.tokenExp = Date.now() + (r.expires_in - 60) * 1000; cfg.consented = true; saveCfg();
+        resolve(r.access_token);
+      },
+      error_callback: e => { const err = new Error(e && e.type ? e.type : 'login_mislukt'); err.login = true; reject(err); }
+    });
+    c.requestAccessToken({ prompt: cfg.consented ? '' : 'consent' });
+  });
+}
+async function getToken(interactive) {
+  if (cfg.token && Date.now() < cfg.tokenExp) return cfg.token;
+  return requestToken(interactive);
+}
+async function drive(url, opts, interactive, retried) {
+  const tk = await getToken(interactive);
+  const res = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + tk }, (opts && opts.headers) || {}) }));
+  if (res.status === 401 && !retried) { cfg.token = ''; cfg.tokenExp = 0; saveCfg(); return drive(url, opts, interactive, true); }
+  if (!res.ok) {
+    let m = ''; try { m = (await res.json()).error.message; } catch (e) {}
+    const err = new Error(`Drive-fout ${res.status}${m ? ': ' + m : ''}`); err.status = res.status; throw err;
+  }
+  return res;
+}
+async function driveFind(interactive) {
+  const q = encodeURIComponent(`'${cfg.folderId}' in parents and name='${FILE_NAME}' and trashed=false`);
+  const res = await drive(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`, {}, interactive);
+  const j = await res.json();
+  return j.files && j.files[0] ? j.files[0].id : null;
+}
+async function driveCreate(d, interactive) {
+  const boundary = 'fin' + uid();
+  const meta = { name: FILE_NAME, parents: [cfg.folderId], mimeType: 'application/json' };
+  const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(d)}\r\n--${boundary}--`;
+  const res = await drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body }, interactive);
+  return (await res.json()).id;
+}
+async function driveUpdate(id, d, interactive) {
+  await drive(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }, interactive);
+}
+async function sync(interactive) {
+  if (!cfg.clientId || !cfg.folderId) { setStatus('off'); return; }
+  if (!navigator.onLine) { setStatus('offline'); return; }
+  if (syncing) { syncQueued = true; return; }
+  syncing = true; setStatus('busy');
+  try {
+    const id = await driveFind(interactive);
+    let merged;
+    if (id) {
+      const res = await drive(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, {}, interactive);
+      const remote = normalize(await res.json());
+      merged = mergeData(data, remote);
+      generateRecurring(merged, parseYmd(ymd(new Date())), Date.now());
+      if (canon(merged) !== canon(remote)) await driveUpdate(id, merged, interactive);
+    } else {
+      merged = normalize(data);
+      generateRecurring(merged, parseYmd(ymd(new Date())), Date.now());
+      await driveCreate(merged, interactive);
+    }
+    data = merged; saveData();
+    cfg.lastSync = Date.now(); saveCfg();
+    status = { state: 'ok', msg: '' };
+  } catch (e) {
+    if (e.login || /popup|login|access_denied|interaction_required|geladen/i.test(e.message)) status = { state: interactive ? 'error' : 'login', msg: interactive ? 'Aanmelden bij Google mislukt: ' + e.message : 'Tik op het wolkje om in te loggen bij Google' };
+    else if (e.status === 404) status = { state: 'error', msg: 'Map niet gevonden of geen toegang. Controleer de link en of de map met jouw Google-account gedeeld is.' };
+    else status = { state: 'error', msg: e.message };
+  } finally {
+    syncing = false;
+    render();
+    if (syncQueued) { syncQueued = false; scheduleSync(); }
+  }
+}
+
+/* ===== Start ===== */
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (ui.tab === 'settings') render(); });
+window.addEventListener('online', () => sync(false));
+window.addEventListener('offline', () => { if (cfg.folderId) setStatus('offline'); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cfg.folderId && Date.now() - cfg.lastSync > 60000) sync(false); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+if (generateRecurring(data, parseYmd(ymd(new Date())), Date.now())) saveData();
+render();
+if (!cfg.welcomed && data.settings.updatedAt === 0 && !data.tx.length) welcome();
+if (cfg.clientId && cfg.folderId) setTimeout(() => sync(false), 600);
+</script>
+</body>
+</html>
