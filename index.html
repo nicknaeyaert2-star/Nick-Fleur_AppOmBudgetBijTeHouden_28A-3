@@ -243,14 +243,24 @@ function plan(data, key) {
     if (!(amt > 0)) continue;
     if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
   }
-  const budgetItems = data.settings.categories
-    .filter(c => c.type === 'out' && !c.archived && data.settings.budgets[c.id] > 0)
-    .map(c => ({ c, amt: +data.settings.budgets[c.id] }));
+  /* Overige uitgaven: per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of er geen budget is */
+  const spent = {};
+  for (const t of data.tx) {
+    if (t.deleted || t.type !== 'out' || t.rid || !t.date.startsWith(key)) continue;
+    spent[t.cat] = round2((spent[t.cat] || 0) + t.amount);
+  }
+  const budgetOf = id => data.settings.categories.some(c => c.id === id && c.type === 'out' && !c.archived) && data.settings.budgets[id] > 0 ? +data.settings.budgets[id] : 0;
+  const ids = new Set(Object.keys(spent));
+  data.settings.categories.forEach(c => { if (budgetOf(c.id) > 0) ids.add(c.id); });
+  const varItems = [...ids]
+    .map(id => { const budget = budgetOf(id), sp = spent[id] || 0; return { id, amt: Math.max(budget, sp), budget, spent: sp }; })
+    .filter(i => i.amt > 0)
+    .sort((x, y) => y.amt - x.amt);
   const sumOf = a => round2(a.reduce((x, i) => x + i.amt, 0));
-  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), budgetSum = sumOf(budgetItems);
-  const total = round2(fixedSum + goalSum + budgetSum);
+  const fixedSum = sumOf(fixed), goalSum = sumOf(goals), varSum = sumOf(varItems);
+  const total = round2(fixedSum + goalSum + varSum);
   const basis = incomeBasis(data, key);
-  return { fixed, goals, budgetItems, fixedSum, goalSum, budgetSum, total, basis, split: splitByIncome(total, basis.inc) };
+  return { fixed, goals, varItems, fixedSum, goalSum, varSum, total, basis, split: splitByIncome(total, basis.inc) };
 }
 
 function mergeList(a, b) {
@@ -402,7 +412,11 @@ const views = {
       return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
     }).join('');
     const goalRows = p.goals.map(({ r, amt }) => `<div class="row" data-a="editgoal" data-v="${esc(r.id)}"><div class="ico">🐷</div><div class="grow"><div class="t">${esc(r.note || 'Spaardoel')}</div><div class="s">Spaardoel</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
-    const budgetRows = p.budgetItems.map(({ c, amt }) => `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Maandbudget</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
+    const varRows = p.varItems.map(({ id, amt, budget, spent }) => {
+      const c = catById(id);
+      const how = budget && spent > budget ? `Boven budget (${eur(budget)}), werkelijk ${eur(spent)}` : budget ? `Maandbudget ${eur(budget)} · ${eur(spent)} uitgegeven` : 'Werkelijk uitgegeven, geen budget';
+      return `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
+    }).join('');
     const bs = p.basis;
     const pc = pcts(sp);
     const incomeCard = sp.fallback
@@ -413,7 +427,7 @@ const views = {
       ${incomeCard}
       <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${fixedRows || '<div class="empty">Nog geen vaste kosten. Voeg ze toe bij Budget.</div>'}</div>
       <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goalRows || '<div class="empty">Nog geen spaardoelen. Voeg ze toe bij Budget.</div>'}</div>
-      <div class="card"><h3>Budget voor overige uitgaven · ${eur(p.budgetSum)}</h3>${budgetRows || '<div class="empty">Geen maandbudgetten ingesteld</div>'}</div>
+      <div class="card"><h3>Overige uitgaven · ${eur(p.varSum)}</h3>${varRows || '<div class="empty">Nog geen budget of uitgaven deze maand</div>'}</div>
       <div class="msg">Jaarlijkse kosten worden over 12 maanden verspreid en wekelijkse kosten omgerekend naar een maandbedrag, zodat het bedrag elke maand gelijk blijft.</div>`;
   },
   budget() {
@@ -435,7 +449,7 @@ const views = {
     return `${monthNav()}
       <div class="card"><h3>Spaardoelen</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
       <div class="card"><h3>Vaste kosten &amp; inkomsten</h3>${recHtml || '<div class="empty">Nog niets ingesteld</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost of inkomst</button><div class="msg">Worden automatisch als transactie toegevoegd zodra de datum bereikt is.</div></div>
-      <div class="card"><h3>Budget voor overige uitgaven (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}<div class="msg">Dit geldt enkel voor uitgaven die geen vaste kost of spaardoel zijn. Het totaal telt mee in het te storten bedrag.</div></div>`;
+      <div class="card"><h3>Budget voor overige uitgaven (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}<div class="msg">Dit geldt enkel voor uitgaven die geen vaste kost of spaardoel zijn. In het te storten bedrag telt per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of als er geen budget is.</div></div>`;
   },
   settings() {
     const cats = data.settings.categories.filter(c => !c.archived);
