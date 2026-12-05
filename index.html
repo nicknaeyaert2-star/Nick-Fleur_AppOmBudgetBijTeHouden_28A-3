@@ -98,7 +98,7 @@ function defaultCategories() {
   ].map(([id, name, icon, type]) => ({ id, name, icon, type, archived: false }));
 }
 function defaultData() {
-  return { v: 2, settings: { names: ['Ik', 'Partner'], categories: defaultCategories(), budgets: {}, updatedAt: 0 }, tx: [], rec: [] };
+  return { v: 2, settings: { names: ['Ik', 'Partner'], categories: defaultCategories(), updatedAt: 0 }, tx: [], rec: [] };
 }
 function normalize(d) {
   const base = defaultData();
@@ -111,7 +111,6 @@ function normalize(d) {
     settings: {
       names: Array.isArray(s.names) && s.names.length === 2 ? s.names : base.settings.names,
       categories: cats,
-      budgets: s.budgets && typeof s.budgets === 'object' ? s.budgets : {},
       updatedAt: s.updatedAt || 0
     },
     tx: Array.isArray(d.tx) ? d.tx : [],
@@ -243,19 +242,13 @@ function plan(data, key) {
     if (!(amt > 0)) continue;
     if (r.goal) goals.push({ r, amt }); else fixed.push({ r, amt });
   }
-  /* Overige uitgaven: per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of er geen budget is */
+  /* Overige uitgaven: alles wat die maand geboekt is en geen vaste kost of spaardoel is, per categorie */
   const spent = {};
   for (const t of data.tx) {
     if (t.deleted || t.type !== 'out' || t.rid || !t.date.startsWith(key)) continue;
     spent[t.cat] = round2((spent[t.cat] || 0) + t.amount);
   }
-  const budgetOf = id => data.settings.categories.some(c => c.id === id && c.type === 'out' && !c.archived) && data.settings.budgets[id] > 0 ? +data.settings.budgets[id] : 0;
-  const ids = new Set(Object.keys(spent));
-  data.settings.categories.forEach(c => { if (budgetOf(c.id) > 0) ids.add(c.id); });
-  const varItems = [...ids]
-    .map(id => { const budget = budgetOf(id), sp = spent[id] || 0; return { id, amt: Math.max(budget, sp), budget, spent: sp }; })
-    .filter(i => i.amt > 0)
-    .sort((x, y) => y.amt - x.amt);
+  const varItems = Object.keys(spent).map(id => ({ id, amt: spent[id] })).filter(i => i.amt > 0).sort((x, y) => y.amt - x.amt);
   const sumOf = a => round2(a.reduce((x, i) => x + i.amt, 0));
   const fixedSum = sumOf(fixed), goalSum = sumOf(goals), varSum = sumOf(varItems);
   const total = round2(fixedSum + goalSum + varSum);
@@ -336,7 +329,7 @@ function header() {
   return `<header><h1>💶 ${esc(N(0))} & ${esc(N(1))}</h1><button class="chip" data-a="chip">${chips[status.state]}</button></header>`;
 }
 function tabbar() {
-  const t = [['home', '🏠', 'Overzicht'], ['tx', '🧾', 'Transacties'], ['deposit', '🏦', 'Storting'], ['budget', '🎯', 'Budget'], ['settings', '⚙️', 'Instellingen']];
+  const t = [['home', '🏠', 'Overzicht'], ['tx', '🧾', 'Transacties'], ['deposit', '🏦', 'Storting'], ['settings', '⚙️', 'Instellingen']];
   return `<nav class="tabbar"><div>${t.map(([k, i, l]) => `<button data-a="tab" data-v="${k}" class="${ui.tab === k ? 'on' : ''}"><span>${i}</span>${l}</button>`).join('')}</div></nav>`;
 }
 const fab = () => (ui.tab === 'home' || ui.tab === 'tx') ? '<button class="fab" data-a="add" aria-label="Toevoegen">+</button>' : '';
@@ -405,51 +398,29 @@ const views = {
     return `${monthNav()}<div class="filters">${f.map(([k, l]) => `<button data-a="filter" data-v="${k}" class="${ui.filter === k ? 'on' : ''}">${l}</button>`).join('')}</div>${html || '<div class="empty">Geen transacties. Tik op + om er een toe te voegen.</div>'}`;
   },
   deposit() {
-    const p = plan(data, ui.month), sp = p.split;
-    const fixedRows = p.fixed.map(({ r, amt }) => {
-      const c = catById(r.cat);
+    const p = plan(data, ui.month), sp = p.split, bs = p.basis, pc = pcts(sp);
+    const live = data.rec.filter(r => !r.deleted);
+    const incs = live.filter(r => r.type === 'in');
+    const costs = live.filter(r => r.type === 'out' && !r.goal);
+    const goals = live.filter(r => r.goal);
+    const recRow = r => {
+      const c = catById(r.cat), amt = plannedAmount(r, ui.month), on = amt > 0;
       const how = r.freq === 'weekly' ? `${eur(r.amount)} wekelijks, omgerekend` : r.freq === 'yearly' ? `${eur(r.amount)} per jaar, gedeeld door 12` : 'Maandelijks';
-      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
-    }).join('');
-    const goalRows = p.goals.map(({ r, amt }) => `<div class="row" data-a="editgoal" data-v="${esc(r.id)}"><div class="ico">🐷</div><div class="grow"><div class="t">${esc(r.note || 'Spaardoel')}</div><div class="s">Spaardoel</div></div><div class="amt">${eur(amt)}</div></div>`).join('');
-    const varRows = p.varItems.map(({ id, amt, budget, spent }) => {
-      const c = catById(id);
-      const how = budget && spent > budget ? `Boven budget (${eur(budget)}), werkelijk ${eur(spent)}` : budget ? `Maandbudget ${eur(budget)} · ${eur(spent)} uitgegeven` : 'Werkelijk uitgegeven, geen budget';
-      return `<div class="row" data-a="tab" data-v="budget"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${esc(how)}</div></div><div class="amt">${eur(amt)}</div></div>`;
-    }).join('');
-    const bs = p.basis;
-    const pc = pcts(sp);
-    const incomeCard = sp.fallback
-      ? `<div class="card"><h3>Verdeling</h3><div class="s">Er is nog geen loon geregistreerd, dus het bedrag wordt 50/50 verdeeld. Voeg het loon van jullie beiden toe als <b>Inkomst</b> en kies bij welke persoon het hoort.</div></div>`
+      const who = r.type === 'in' && (r.who === 0 || r.who === 1) ? ' · ' + N(r.who) : '';
+      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"${on ? '' : ' style="opacity:.55"'}><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${esc(how + who + (on ? '' : ' · niet actief in deze maand'))}</div></div><div class="amt ${r.type === 'in' ? 'in' : ''}">${r.type === 'in' ? '+' : ''}${eur(on ? amt : r.amount)}</div></div>`;
+    };
+    const varRows = p.varItems.map(({ id, amt }) => { const c = catById(id); return `<div class="row" data-a="tab" data-v="tx"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Uitgegeven deze maand</div></div><div class="amt">${eur(amt)}</div></div>`; }).join('');
+    const shareCard = sp.fallback
+      ? `<div class="card"><h3>Verdeling</h3><div class="s">Er is nog geen loon geregistreerd, dus het bedrag wordt 50/50 verdeeld. Voeg hieronder het loon van jullie beiden toe en kies bij welke persoon het hoort.</div></div>`
       : `<div class="card"><h3>Verdeling naar inkomen${bs.key && bs.key !== ui.month ? ` · loon van ${esc(monthLabel(bs.key))}` : ''}</h3>${[0, 1].map(i => `<div class="row"><div class="grow"><div class="t">${esc(N(i))}</div><div class="s">Inkomen ${eur(bs.inc[i])}</div></div><div class="amt">${pc[i]}%</div></div>`).join('')}</div>`;
     return `${monthNav()}
       <div class="card hero"><small>Totaal te storten in ${esc(monthLabel(ui.month))}</small><div class="big">${eur(p.total)}</div>${pairHtml(sp)}</div>
-      ${incomeCard}
-      <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${fixedRows || '<div class="empty">Nog geen vaste kosten. Voeg ze toe bij Budget.</div>'}</div>
-      <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goalRows || '<div class="empty">Nog geen spaardoelen. Voeg ze toe bij Budget.</div>'}</div>
-      <div class="card"><h3>Overige uitgaven · ${eur(p.varSum)}</h3>${varRows || '<div class="empty">Nog geen budget of uitgaven deze maand</div>'}</div>
+      ${shareCard}
+      <div class="card"><h3>Loon &amp; vaste inkomsten</h3>${incs.map(recRow).join('') || '<div class="empty">Nog geen vast loon</div>'}<button class="btn sec" data-a="addinc">+ Loon of vast inkomen</button></div>
+      <div class="card"><h3>Vaste kosten · ${eur(p.fixedSum)}</h3>${costs.map(recRow).join('') || '<div class="empty">Nog geen vaste kosten</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost</button><div class="msg">Komen automatisch als transactie in de lijst zodra de datum bereikt is.</div></div>
+      <div class="card"><h3>Spaardoelen · ${eur(p.goalSum)}</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
+      <div class="card"><h3>Overige uitgaven · ${eur(p.varSum)}</h3>${varRows || '<div class="empty">Nog geen overige uitgaven deze maand</div>'}<div class="msg">Uitgaven die je invult en die geen vaste kost of spaardoel zijn, tellen mee in het te storten bedrag.</div></div>
       <div class="msg">Jaarlijkse kosten worden over 12 maanden verspreid en wekelijkse kosten omgerekend naar een maandbedrag, zodat het bedrag elke maand gelijk blijft.</div>`;
-  },
-  budget() {
-    const t = monthTx(ui.month).filter(x => x.type === 'out' && !x.rid);
-    const spent = id => sum(t.filter(x => x.cat === id), x => x.amount);
-    const cats = data.settings.categories.filter(c => c.type === 'out' && !c.archived);
-    const rows = cats.map(c => {
-      const b = data.settings.budgets[c.id], s = spent(c.id);
-      const pct = b ? Math.min(100, s / b * 100) : 0;
-      return `<div class="crow" data-a="budget" data-v="${esc(c.id)}"><div class="ctop"><span>${esc(c.icon)} ${esc(c.name)}</span><span>${eur(s)} <small>/ ${b ? eur(b) : 'geen budget'}</small></span></div><div class="bar"><i style="width:${pct}%" class="${b && s > b ? 'over' : ''}"></i></div></div>`;
-    }).join('');
-    const totalB = round2(cats.reduce((a, c) => a + (+data.settings.budgets[c.id] || 0), 0));
-    const rec = data.rec.filter(r => !r.deleted && !r.goal);
-    const goals = data.rec.filter(r => !r.deleted && r.goal);
-    const recHtml = rec.map(r => {
-      const c = catById(r.cat);
-      return `<div class="row" data-a="editrec" data-v="${esc(r.id)}"><div class="ico">${esc(c.icon)}</div><div class="grow"><div class="t">${esc(r.note || c.name)}</div><div class="s">${FREQ[r.freq]}${r.type === 'in' && (r.who === 0 || r.who === 1) ? ' · ' + esc(N(r.who)) : ''} · vanaf ${esc(dateLabel(r.start))}</div></div><div class="amt ${r.type}">${r.type === 'in' ? '+' : '−'}${eur(r.amount)}</div></div>`;
-    }).join('');
-    return `${monthNav()}
-      <div class="card"><h3>Spaardoelen</h3>${goals.map(goalRow).join('') || '<div class="empty">Nog geen spaardoelen</div>'}<button class="btn sec" data-a="addgoal">+ Spaardoel</button><div class="msg">Een spaardoel telt mee als vaste kost en wordt elke maand automatisch als transactie toegevoegd.</div></div>
-      <div class="card"><h3>Vaste kosten &amp; inkomsten</h3>${recHtml || '<div class="empty">Nog niets ingesteld</div>'}<button class="btn sec" data-a="addrec">+ Vaste kost of inkomst</button><div class="msg">Worden automatisch als transactie toegevoegd zodra de datum bereikt is.</div></div>
-      <div class="card"><h3>Budget voor overige uitgaven (tik om aan te passen)${totalB ? ` · totaal ${eur(totalB)}` : ''}</h3>${rows}<div class="msg">Dit geldt enkel voor uitgaven die geen vaste kost of spaardoel zijn. In het te storten bedrag telt per categorie het budget, of het werkelijk uitgegeven bedrag als dat hoger is of als er geen budget is.</div></div>`;
   },
   settings() {
     const cats = data.settings.categories.filter(c => !c.archived);
@@ -565,11 +536,6 @@ function saveGoal() {
   generateRecurring(data, parseYmd(ymd(new Date())), now);
   closeModal(); touch(); toast('Opgeslagen');
 }
-function openBudget(id) {
-  const c = catById(id), b = data.settings.budgets[id];
-  modal(`<h2>${esc(c.icon)} ${esc(c.name)}</h2><label>Maandbudget (€) — leeg = geen budget</label><input id="b-amount" inputmode="decimal" value="${b ? String(b).replace('.', ',') : ''}">
-    <button class="btn" data-a="savebudget" data-v="${esc(id)}">Opslaan</button><button class="btn sec" data-a="close">Annuleren</button>`);
-}
 function openCat(id) {
   const c = id ? catById(id) : { name: '', icon: '🏷️', type: 'out' };
   form = { id: id || null, type: c.type };
@@ -612,6 +578,7 @@ const actions = {
   filter(v) { ui.filter = v; render(); },
   add() { openForm('tx'); },
   addrec() { openForm('rec'); },
+  addinc() { openForm('rec', { type: 'in' }); },
   addgoal() { openGoal(); },
   edit(v) { const t = data.tx.find(x => x.id === v); if (t) openForm('tx', t); },
   editrec(v) { const r = data.rec.find(x => x.id === v); if (r) openForm('rec', Object.assign({}, r, { date: r.start })); },
@@ -625,12 +592,6 @@ const actions = {
   saveform() { saveForm(); },
   savegoal() { saveGoal(); },
   delform() { delForm(); },
-  budget(v) { openBudget(v); },
-  savebudget(v) {
-    const a = parseAmount(val('b-amount'));
-    if (a > 0) data.settings.budgets[v] = a; else delete data.settings.budgets[v];
-    closeModal(); touchSettings();
-  },
   addcat() { openCat(); },
   editcat(v) { openCat(v); },
   savecat() {
