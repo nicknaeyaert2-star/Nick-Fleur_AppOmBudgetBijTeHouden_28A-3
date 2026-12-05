@@ -1,6 +1,6 @@
 // Service worker: houdt de app beschikbaar zonder internet.
 // Verhoog VERSION na een update van de bestanden zodat gsm's de nieuwe versie ophalen.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'financien-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
